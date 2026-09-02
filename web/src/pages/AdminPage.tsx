@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { ApiError, api } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { formatShortDate } from '../lib/dates'
 import type { RemovalRequest } from '../types'
 import { Alert, ConfirmDialog, EmptyState, PageSpinner, Spinner } from '../components/ui'
 
@@ -149,5 +150,5 @@ export default function AdminPage() {
 function formatDate(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return '—'
-  return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+  return formatShortDate(date)
 }

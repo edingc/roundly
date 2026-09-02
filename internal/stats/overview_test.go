@@ -144,6 +144,87 @@ func (f *fixture) play(t *testing.T, playedOn string, strokes int, teeID string)
 	}
 }
 
+// playNine records one finished nine-hole round of `strokes` shots on the front
+// or the back, so a test can check what the series says a round was rather than
+// only what it scored. Every hole is a par 4, so the round is a par 36.
+func (f *fixture) playNine(t *testing.T, playedOn, nine string, strokes int, teeID string) {
+	t.Helper()
+	ctx := context.Background()
+
+	r, err := f.rounds.Start(ctx, f.userID, round.StartInput{
+		CourseID:  f.course.ID,
+		TeeID:     teeID,
+		PlayedOn:  playedOn,
+		Holes:     9,
+		Nine:      nine,
+		EntryMode: round.EntryManual,
+	})
+	if err != nil {
+		t.Fatalf("start %s nine on %s: %v", nine, playedOn, err)
+	}
+
+	first := 1
+	if nine == "back" {
+		first = 10
+	}
+	// Spread the total the way play does: the holes over par 36 take a fifth
+	// shot.
+	holes := make([]round.HoleInput, 0, 9)
+	for n := range 9 {
+		shots := 4
+		if n < strokes-36 {
+			shots = 5
+		}
+		putts := 2
+		holes = append(holes, round.HoleInput{HoleNumber: first + n, Strokes: &shots, Putts: &putts})
+	}
+	if _, err := f.rounds.SaveHoles(ctx, f.userID, r.ID, holes); err != nil {
+		t.Fatalf("save holes on %s: %v", playedOn, err)
+	}
+	if _, err := f.rounds.SetStatus(ctx, f.userID, r.ID, round.StatusComplete); err != nil {
+		t.Fatalf("complete round on %s: %v", playedOn, err)
+	}
+}
+
+// A date and a course do not identify a round on a day somebody played both
+// nines, so the series has to carry which nine it was.
+func TestSeriesCarriesTheNine(t *testing.T) {
+	f := newFixture(t)
+	rated := f.course.Tees[0].ID
+
+	f.playNine(t, "2026-05-01", "front", 36, rated)
+	f.playNine(t, "2026-05-02", "back", 36, rated)
+	f.play(t, "2026-05-03", 90, rated)
+
+	out, err := f.stats.Overview(context.Background(), f.userID, 0)
+	if err != nil {
+		t.Fatalf("overview: %v", err)
+	}
+	if len(out.Series) != 3 {
+		t.Fatalf("series has %d points, want 3", len(out.Series))
+	}
+
+	// Oldest first, so the front nine leads and the full round closes.
+	want := []struct {
+		holes int
+		nine  string
+	}{{9, "front"}, {9, "back"}, {18, ""}}
+	for i, w := range want {
+		got := out.Series[i]
+		if got.Holes != w.holes {
+			t.Errorf("series[%d].Holes = %d, want %d", i, got.Holes, w.holes)
+		}
+		switch {
+		case w.nine == "" && got.Nine != nil:
+			t.Errorf("series[%d].Nine = %q, want nil on a full round", i, *got.Nine)
+		case w.nine != "" && got.Nine == nil:
+			t.Errorf("series[%d].Nine = nil, want %q", i, w.nine)
+		case w.nine != "" && *got.Nine != w.nine:
+			t.Errorf("series[%d].Nine = %q, want %q", i, *got.Nine, w.nine)
+		}
+	}
+}
+
 // The window selector changes the question the averages answer. It does not
 // change the handicap, which is defined over the last twenty rated rounds
 // rather than over the span somebody happens to be looking at.
@@ -229,4 +310,85 @@ func TestHandicapReachesPastUnratedRounds(t *testing.T) {
 	}
 	// Best 1 of 3, minus 2.
 	closeTo(t, "index", out.Handicap.Index, 16.0)
+}
+
+// A nine and an eighteen are not the same round, so they never share an
+// average. Pooled, three nines among two eighteens would report a scoring
+// average somewhere between 42 and 85 - a number nobody has ever shot.
+func TestScoringAveragesSplitByCardLength(t *testing.T) {
+	f := newFixture(t)
+	rated := f.course.Tees[0].ID
+
+	// Two eighteens off a par 72, and three nines off a par 36.
+	f.play(t, "2026-06-01", 90, rated)
+	f.play(t, "2026-06-02", 80, rated)
+	f.playNine(t, "2026-06-03", "front", 40, rated)
+	f.playNine(t, "2026-06-04", "back", 44, rated)
+	f.playNine(t, "2026-06-05", "front", 42, rated)
+
+	out, err := f.stats.Overview(context.Background(), f.userID, 0)
+	if err != nil {
+		t.Fatalf("overview: %v", err)
+	}
+	if out.RoundsCounted != 5 {
+		t.Errorf("rounds counted = %d, want all 5 - the split is in the scoring, not in what counts", out.RoundsCounted)
+	}
+
+	// (90 + 80) / 2 = 85.0, which is +13.0 on a par 72.
+	if out.EighteenHole.Rounds != 2 {
+		t.Errorf("eighteen-hole rounds = %d, want 2", out.EighteenHole.Rounds)
+	}
+	closeTo(t, "eighteen-hole average", out.EighteenHole.AverageScore, 85.0)
+	closeTo(t, "eighteen-hole average to par", out.EighteenHole.AverageToPar, 13.0)
+
+	// (40 + 44 + 42) / 3 = 42.0, which is +6.0 on a par 36.
+	if out.NineHole.Rounds != 3 {
+		t.Errorf("nine-hole rounds = %d, want 3", out.NineHole.Rounds)
+	}
+	closeTo(t, "nine-hole average", out.NineHole.AverageScore, 42.0)
+	closeTo(t, "nine-hole average to par", out.NineHole.AverageToPar, 6.0)
+
+	// Best is split too. The best eighteen is +8 and the best nine +4: pooled,
+	// the nine would take the honour on the strength of being half as long.
+	if out.EighteenHole.BestToPar == nil || *out.EighteenHole.BestToPar != 8 {
+		t.Errorf("best eighteen = %v, want +8", out.EighteenHole.BestToPar)
+	}
+	if out.NineHole.BestToPar == nil || *out.NineHole.BestToPar != 4 {
+		t.Errorf("best nine = %v, want +4", out.NineHole.BestToPar)
+	}
+
+	// Two putts a hole throughout, so eighteens average 36 and nines 18. Pooled
+	// across all five rounds that would be 25.2 - a putting figure describing
+	// none of the rounds played, and one that would move if the player did
+	// nothing but change how far they walked.
+	closeTo(t, "eighteen-hole putts", out.EighteenHole.AveragePutts, 36.0)
+	closeTo(t, "nine-hole putts", out.NineHole.AveragePutts, 18.0)
+}
+
+// A length with nothing in the window reports no average rather than a zero.
+// Zero strokes is a claim about a round that was never played.
+func TestScoringAverageIsAbsentForALengthNeverPlayed(t *testing.T) {
+	f := newFixture(t)
+	rated := f.course.Tees[0].ID
+
+	f.play(t, "2026-07-01", 88, rated)
+
+	out, err := f.stats.Overview(context.Background(), f.userID, 0)
+	if err != nil {
+		t.Fatalf("overview: %v", err)
+	}
+	if out.NineHole.Rounds != 0 {
+		t.Errorf("nine-hole rounds = %d, want 0", out.NineHole.Rounds)
+	}
+	if out.NineHole.AverageScore != nil {
+		t.Errorf("nine-hole average = %v, want nil with no nines played", *out.NineHole.AverageScore)
+	}
+	if out.NineHole.BestToPar != nil {
+		t.Errorf("best nine = %v, want nil with no nines played", *out.NineHole.BestToPar)
+	}
+	if out.NineHole.AveragePutts != nil {
+		t.Errorf("nine-hole putts = %v, want nil with no nines played", *out.NineHole.AveragePutts)
+	}
+	closeTo(t, "eighteen-hole average", out.EighteenHole.AverageScore, 88.0)
+	closeTo(t, "eighteen-hole putts", out.EighteenHole.AveragePutts, 36.0)
 }

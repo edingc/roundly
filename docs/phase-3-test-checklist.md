@@ -56,18 +56,28 @@ sun, between shots.
 
 ## The scorecard
 
-- [ ] Score, putts, and **Tee shot** are visible without opening the detail
-      columns; **Show detail columns** adds club, bunkers, first putt, and
-      penalties, and the table scrolls inside its own box.
-- [ ] The footer shows the fairway count, and the columns stay aligned with the
-      rows in both states.
-- [ ] The page does not scroll sideways at 390px wide.
+- [ ] The holes run across, each nine totals at its end, and an 18-hole round
+      also carries a Total column with the score against par under it.
+- [ ] A nine shows one block, labelled Out or In for the half actually played,
+      and no duplicate Total column.
+- [ ] A score of one under par draws a circle, one over draws a square, two
+      either way doubles the line, and a par draws nothing.
+- [ ] The colours and shapes are the ones in the legend, and the legend reads
+      the same in both themes.
+- [ ] Tee shot, club, bunkers, first putt, and penalties each appear as a row
+      only once some hole carries one.
+- [ ] Picking a hole number opens that hole's panel; **Previous** and **Next**
+      walk the card and stop at its ends.
+- [ ] Setting a tee shot on a card that had none makes the Tee row appear.
+- [ ] The card scrolls sideways inside its own box, the row labels stay pinned
+      while it does, and the page itself does not scroll sideways at 390px wide.
 - [ ] Editing a cell marks the card unsaved; **Save scorecard** clears it.
 - [ ] Clearing a score empties the box rather than writing a zero, and the hole
       drops out of the totals.
 - [ ] Par and yardage stay put after saving a score. *(The snapshot must survive
       the edit.)*
-- [ ] Totals at the foot match the summary card above.
+- [ ] The totals follow a score as it is typed, and match the summary card above
+      once saved.
 
 ## Statistics
 

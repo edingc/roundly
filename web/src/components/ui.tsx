@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { InputHTMLAttributes, ReactNode } from 'react'
 
 /** Joins class names, dropping falsy entries. */
@@ -268,6 +268,134 @@ export function ConfirmDialog({
 }
 
 /**
+ * A "?" beside a heading that opens what would otherwise be a paragraph of
+ * caption text under it.
+ *
+ * The stats on this app need explaining - a scrambling percentage is not
+ * self-evident, and neither is which rounds a handicap is read from - but the
+ * explanation is read once and then never again, while the number is read every
+ * time. Printing both at equal permanence buries the number in prose. So the
+ * prose moves behind a mark that only costs a tap.
+ *
+ * Anything a person needs in order to trust the figure in front of them belongs
+ * here. Anything they need in order to *read* it - a unit, a denominator, "best
+ * 8 of 20" - stays on the card.
+ */
+export function HelpButton({
+  title,
+  children,
+  className,
+}: {
+  title: string
+  children: ReactNode
+  className?: string
+}) {
+  const [open, setOpen] = useState(false)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`About ${title}`}
+        aria-haspopup="dialog"
+        className={cx(
+          // Padded out to a thumb-sized target and pulled back in by the same
+          // amount, so it is easy to hit on a course without the mark itself
+          // growing into the number beside it.
+          '-m-2 shrink-0 rounded-full p-2 text-slate-400 transition-colors hover:text-accent-600 dark:text-slate-500 dark:hover:text-accent-400',
+          className,
+        )}
+      >
+        <QuestionMarkIcon className="size-4" />
+      </button>
+
+      {open && (
+        <InfoDialog
+          title={title}
+          onClose={() => {
+            setOpen(false)
+            // Back to the mark they came from, which on a grid of six tiles is
+            // the only way to know which one just answered.
+            buttonRef.current?.focus()
+          }}
+        >
+          {children}
+        </InfoDialog>
+      )}
+    </>
+  )
+}
+
+/**
+ * The panel a HelpButton opens. Purely explanatory - it has one way out, and
+ * dismissing it decides nothing, which is what separates it from ConfirmDialog.
+ */
+export function InfoDialog({
+  title,
+  children,
+  onClose,
+}: {
+  title: string
+  children: ReactNode
+  onClose: () => void
+}) {
+  const titleId = useId()
+  const panelRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    // Moves the reading position into the panel, so a screen reader lands on
+    // the explanation rather than continuing down the page behind it.
+    panelRef.current?.focus()
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
+
+  return (
+    <div
+      className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
+      // Dismissing on the backdrop and only on the backdrop: a click inside the
+      // panel is somebody selecting a sentence, not asking to leave.
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="card max-h-[90vh] w-full max-w-md overflow-y-auto rounded-b-none p-6 outline-none sm:rounded-xl"
+      >
+        <div className="mb-3 flex items-start justify-between gap-4">
+          <h2 id={titleId} className="text-lg font-semibold">
+            {title}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="btn-ghost !-mt-1 !-mr-2 !min-h-0 !px-2 !py-1"
+          >
+            <XIcon className="size-4" />
+          </button>
+        </div>
+        <div className="space-y-3 text-sm text-slate-600 dark:text-slate-400">{children}</div>
+        <button type="button" onClick={onClose} className="btn-secondary mt-6 w-full">
+          Got it
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/**
  * A row of mutually exclusive options.
  *
  * Extracted from the three hand-rolled copies the settings page used to carry,
@@ -499,6 +627,25 @@ export function EllipsisIcon({ className }: { className?: string }) {
       <circle cx="5" cy="12" r="1.6" />
       <circle cx="12" cy="12" r="1.6" />
       <circle cx="19" cy="12" r="1.6" />
+    </svg>
+  )
+}
+
+/**
+ * The help affordance. Drawn as a mark inside a ring rather than a bare glyph:
+ * at 16px a lone question mark reads as punctuation that got loose, and the
+ * ring is what makes it look pressable.
+ */
+export function QuestionMarkIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M9.5 9.5a2.5 2.5 0 114 2c-.9.7-1.5 1.2-1.5 2.2"
+      />
+      <circle cx="12" cy="17" r="1" fill="currentColor" stroke="none" />
     </svg>
   )
 }

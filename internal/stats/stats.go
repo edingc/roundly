@@ -54,6 +54,10 @@ type Point struct {
 	PlayedOn   string `json:"played_on"`
 	CourseName string `json:"course_name"`
 	Holes      int    `json:"holes"`
+	// Nine is "front" or "back" on a nine-hole round, and nil on a full one. A
+	// date and a course do not identify a round on a day somebody played both
+	// nines, and the two halves of a course rarely play alike.
+	Nine *string `json:"nine"`
 
 	Strokes int `json:"strokes"`
 	ToPar   int `json:"to_par"`
@@ -71,18 +75,80 @@ type Point struct {
 	Differential *float64 `json:"differential"`
 }
 
+// Scoring is the scoring average over one length of card.
+//
+// Nines and eighteens are never averaged together. Their totals are not
+// comparable, so a combined figure describes neither round: a stretch of nines
+// drags it down without the game having changed, and it recovers when the
+// player happens to go back to full rounds. Two figures side by side each
+// answer the question the player was actually asking.
+type Scoring struct {
+	// Rounds is how many complete cards of this length the window held, and is
+	// what the averages below divide by. It is not RoundsCounted: a card with a
+	// hole left blank is not a score, and sits out the averages rather than
+	// being counted short.
+	Rounds int `json:"rounds"`
+
+	AverageScore *float64 `json:"average_score"`
+	AverageToPar *float64 `json:"average_to_par"`
+	// BestToPar is the lowest score to par at this length, which is why it has
+	// to be split too - a good nine would otherwise take the honour from every
+	// eighteen on the strength of being half as long.
+	BestToPar *int `json:"best_to_par"`
+	// AveragePutts is per round of this length, and so splits for the same
+	// reason the score does: eighteen greens give you roughly twice the putts
+	// of nine, and a figure averaged across both lengths tracks how often the
+	// player went out for nine rather than how they putted.
+	AveragePutts *float64 `json:"average_putts"`
+}
+
+// scoringTotals accumulates one length's rounds on the way through the window.
+type scoringTotals struct {
+	rounds  int
+	strokes int
+	toPar   int
+	putts   int
+	best    *int
+}
+
+func (t *scoringTotals) add(strokes, toPar, putts int) {
+	t.rounds++
+	t.strokes += strokes
+	t.toPar += toPar
+	t.putts += putts
+	if t.best == nil || toPar < *t.best {
+		t.best = &toPar
+	}
+}
+
+func (t *scoringTotals) result() Scoring {
+	out := Scoring{Rounds: t.rounds, BestToPar: t.best}
+	if t.rounds > 0 {
+		out.AverageScore = ptr(float64(t.strokes) / float64(t.rounds))
+		out.AverageToPar = ptr(float64(t.toPar) / float64(t.rounds))
+		out.AveragePutts = ptr(float64(t.putts) / float64(t.rounds))
+	}
+	return out
+}
+
 // Overview is the whole screen's worth of numbers.
 type Overview struct {
 	// Window is the number of rounds asked for; 0 means all of them.
 	Window int `json:"window"`
-	// RoundsCounted is how many were actually available, which is what every
-	// average below divides by.
+	// RoundsCounted is how many were actually available, which is what the
+	// penalties average divides by. Everything in Scoring has its own
+	// denominator, since it counts only complete cards of one length.
 	RoundsCounted int `json:"rounds_counted"`
 
-	AverageScore     *float64 `json:"average_score"`
-	AverageToPar     *float64 `json:"average_to_par"`
-	BestToPar        *int     `json:"best_to_par"`
-	AveragePutts     *float64 `json:"average_putts"`
+	// Scoring, kept apart by card length. A nine and an eighteen average
+	// together into a number that describes neither round, so the two are never
+	// combined - see Scoring.
+	NineHole     Scoring `json:"nine_hole"`
+	EighteenHole Scoring `json:"eighteen_hole"`
+
+	// AveragePenalties stays whole. A penalty stroke is a discrete mistake
+	// rather than a count that scales with the holes played, so the two lengths
+	// are comparable in a way putts and strokes are not.
 	AveragePenalties *float64 `json:"average_penalties"`
 
 	Fairways    Tally `json:"fairways"`
@@ -160,7 +226,8 @@ func (s *Service) Overview(ctx context.Context, userID string, window int) (*Ove
 	}
 
 	out := &Overview{Window: window, Series: []Point{}}
-	var totalStrokes, totalToPar, totalPutts, totalPenalties, scoringRounds int
+	var totalPenalties int
+	var nine, eighteen scoringTotals
 
 	for _, r := range windowed {
 		summary := round.Summarize(holesByRound[r.ID])
@@ -173,20 +240,21 @@ func (s *Service) Overview(ctx context.Context, userID string, window int) (*Ove
 		out.GreensInReg.add(summary.GreensInReg)
 		out.Scrambles.add(summary.Scrambles)
 		out.SandSaves.add(summary.SandSaves)
-		totalPutts += summary.Putts
 		totalPenalties += summary.Penalties
 
-		// Scoring averages count only rounds where every intended hole has a
-		// score. A nine-hole card and an eighteen-hole card cannot be averaged
-		// together, and a partial round is not a score at all.
-		full := summary.HolesCompleted == int(r.HolesIntended)
-		if full {
-			scoringRounds++
-			totalStrokes += summary.Strokes
-			totalToPar += summary.ToPar
-			if out.BestToPar == nil || summary.ToPar < *out.BestToPar {
-				toPar := summary.ToPar
-				out.BestToPar = &toPar
+		// These count only rounds where every intended hole was played: a
+		// half-finished card is not a score, and its putts are not a round's
+		// worth of putting either. The two lengths are tallied apart, because a
+		// nine and an eighteen cannot be averaged together. Rounds are 9 or 18
+		// by database constraint; anything else would be a length with no
+		// average to belong to, so it is left out rather than folded into the
+		// wrong one.
+		if summary.HolesCompleted == int(r.HolesIntended) {
+			switch r.HolesIntended {
+			case 9:
+				nine.add(summary.Strokes, summary.ToPar, summary.Putts)
+			case 18:
+				eighteen.add(summary.Strokes, summary.ToPar, summary.Putts)
 			}
 		}
 
@@ -198,6 +266,7 @@ func (s *Service) Overview(ctx context.Context, userID string, window int) (*Ove
 			PlayedOn:     r.PlayedOn,
 			CourseName:   r.CourseName,
 			Holes:        int(r.HolesIntended),
+			Nine:         r.Nine,
 			Strokes:      summary.Strokes,
 			ToPar:        summary.ToPar,
 			Putts:        summary.Putts,
@@ -213,12 +282,9 @@ func (s *Service) Overview(ctx context.Context, userID string, window int) (*Ove
 		out.Series[i], out.Series[j] = out.Series[j], out.Series[i]
 	}
 
-	if scoringRounds > 0 {
-		out.AverageScore = ptr(float64(totalStrokes) / float64(scoringRounds))
-		out.AverageToPar = ptr(float64(totalToPar) / float64(scoringRounds))
-	}
+	out.NineHole = nine.result()
+	out.EighteenHole = eighteen.result()
 	if out.RoundsCounted > 0 {
-		out.AveragePutts = ptr(float64(totalPutts) / float64(out.RoundsCounted))
 		out.AveragePenalties = ptr(float64(totalPenalties) / float64(out.RoundsCounted))
 	}
 	out.Handicap = handicapFrom(differentialRecord(counted, holesByRound))

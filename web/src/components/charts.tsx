@@ -31,7 +31,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { cx } from './ui'
+import { HelpButton, cx } from './ui'
 
 /** The palette, in the order series should be assigned. */
 export const SERIES_COLORS = [
@@ -59,6 +59,9 @@ const tooltipProps = {
     border: `1px solid ${GRID}`,
     borderRadius: '0.5rem',
     fontSize: '0.8rem',
+    // A course name can be longer than the plot it sits on. Capped so a
+    // tooltip wraps onto a second line instead of running off a phone.
+    maxWidth: '15rem',
     // Recharts sets a default shadow that reads as a grey smear on a dark
     // surface; the border above is doing the separating.
     boxShadow: 'none',
@@ -76,7 +79,7 @@ const tooltipProps = {
  */
 export function ChartCard({
   title,
-  subtitle,
+  help,
   empty,
   emptyMessage = 'Nothing to chart yet.',
   action,
@@ -84,7 +87,12 @@ export function ChartCard({
   className,
 }: {
   title: string
-  subtitle?: string
+  /**
+   * What the chart is counting and how to read it, behind the "?" beside the
+   * title. A caption here would sit above the plot on every visit; the plot is
+   * the point, and the sentence explaining it is read once.
+   */
+  help?: ReactNode
   empty?: boolean
   emptyMessage?: string
   action?: ReactNode
@@ -94,11 +102,9 @@ export function ChartCard({
   return (
     <div className={cx('card space-y-3 p-5', className)}>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
+        <div className="flex items-center gap-1.5">
           <h2 className="font-semibold">{title}</h2>
-          {subtitle && (
-            <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
-          )}
+          {help && <HelpButton title={title}>{help}</HelpButton>}
         </div>
         {action}
       </div>
@@ -148,6 +154,16 @@ interface BarProps<T> {
    * different denominators stacked to 140% is not a fact about anything.
    */
   stacked?: boolean
+  /**
+   * A second line under the tooltip's heading, read off the hovered datum.
+   *
+   * The axis can only carry what fits under a bar, which per round is the date.
+   * That is enough to find the bar and not enough to know what it was - two
+   * courses in a week look identical, and so do the two nines of one course on
+   * one day. The rest of the identification goes here, where there is room for
+   * it and it costs nothing until somebody asks.
+   */
+  tooltipCaption?: (datum: T) => string | null
   /** Draws a dashed rule, e.g. at level par. */
   reference?: { value: number; label?: string }
   /** Colours each bar from its own value, for a measure that has a good side. */
@@ -190,6 +206,7 @@ export function BarCompare<T extends Record<string, unknown>>({
   horizontal,
   colorByPoint,
   stacked,
+  tooltipCaption,
   reference,
   barColor,
   yDomain = zeroBased,
@@ -221,6 +238,21 @@ export function BarCompare<T extends Record<string, unknown>>({
           formatter={(value, name) => {
             const s = series.find((item) => item.label === name)
             return [s?.format ? s.format(Number(value)) : String(value), name]
+          }}
+          labelFormatter={(label, payload) => {
+            // Every entry in the payload is the same row of data, so the first
+            // one carries the caption for the whole tooltip.
+            const datum = payload?.[0]?.payload as T | undefined
+            const caption = datum && tooltipCaption ? tooltipCaption(datum) : null
+            if (!caption) return String(label)
+            return (
+              <>
+                {String(label)}
+                <span style={{ display: 'block', fontSize: '0.75rem', opacity: 0.8 }}>
+                  {caption}
+                </span>
+              </>
+            )
           }}
         />
         {series.length > 1 && <Legend wrapperStyle={{ fontSize: '0.75rem', color: LABEL }} />}

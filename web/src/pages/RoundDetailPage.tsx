@@ -1,25 +1,17 @@
 /**
- * A round's scorecard: the grid you type a card into, and the card you read
- * afterwards. One screen for both, because they are the same table and a
+ * A round's scorecard: the card you type into, and the card you read
+ * afterwards. One screen for both, because they are the same card and a
  * finished round stays editable - this is a logbook, not a competition record.
  *
- * Score and putts are always visible; everything else is behind a toggle.
- * Backfilling a season wants speed, and a round you paid attention to wants the
- * record, and those are different visits to the same page.
+ * The card itself is in RoundScorecard; what is left here is the round: its
+ * status, its statistics, and the save that puts an edit on the server.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, api } from '../lib/api'
-import {
-  ACCURACY_LABELS,
-  PENALTY_LABELS,
-  PENALTY_TYPES,
-  describeRound,
-  formatPlayedOn,
-  targetLabel,
-  toHolePayload,
-} from '../lib/rounds'
-import type { Bag, Club, Round, RoundHolePayload, TeeAccuracy } from '../types'
+import { describeRound, formatPlayedOn, toHolePayload } from '../lib/rounds'
+import type { Bag, Club, Round, RoundHolePayload } from '../types'
+import { RoundScorecard } from '../components/RoundScorecard'
 import { RoundSummaryCard } from '../components/RoundSummaryCard'
 import {
   Alert,
@@ -28,12 +20,7 @@ import {
   PageSpinner,
   Spinner,
   TrashIcon,
-  cx,
 } from '../components/ui'
-
-const ACCURACIES: TeeAccuracy[] = [
-  'hit', 'left', 'far_left', 'right', 'far_right', 'long', 'short', 'mishit',
-]
 
 export default function RoundDetailPage() {
   const { roundID = '' } = useParams()
@@ -42,7 +29,6 @@ export default function RoundDetailPage() {
   const [round, setRound] = useState<Round | null>(null)
   const [clubs, setClubs] = useState<Club[]>([])
   const [rows, setRows] = useState<RoundHolePayload[]>([])
-  const [showDetail, setShowDetail] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -117,8 +103,6 @@ export default function RoundDetailPage() {
   if (loading) return <PageSpinner label="Loading round" />
   if (!round) return <Alert>{error ?? 'That round could not be found.'}</Alert>
 
-  const holesByNumber = new Map(round.holes.map((h) => [h.hole_number, h]))
-
   return (
     <div className="space-y-6">
       <div>
@@ -181,206 +165,9 @@ export default function RoundDetailPage() {
       <RoundSummaryCard round={round} />
 
       <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Scorecard</h2>
-          <button
-            type="button"
-            className="btn-secondary !min-h-0 !px-3 !py-2 !text-sm"
-            onClick={() => setShowDetail((v) => !v)}
-            aria-expanded={showDetail}
-          >
-            {showDetail ? 'Hide detail columns' : 'Show detail columns'}
-          </button>
-        </div>
+        <h2 className="text-lg font-semibold">Scorecard</h2>
 
-        {/* The table scrolls inside its own box rather than pushing the page
-            sideways, which is what keeps eleven columns usable on a laptop. */}
-        <div className="card overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="border-b border-slate-200 text-left text-xs tracking-wide text-slate-500 uppercase dark:border-slate-700 dark:text-slate-400">
-              <tr>
-                <th className="px-3 py-2">Hole</th>
-                <th className="px-2 py-2">Par</th>
-                <th className="px-2 py-2">Yds</th>
-                <th className="px-2 py-2">Score</th>
-                <th className="px-2 py-2">Putts</th>
-                {/* Always visible: a fairway is a headline statistic, and it was
-                    behind the detail toggle where nobody would find it. */}
-                <th className="px-2 py-2">Tee shot</th>
-                {showDetail && (
-                  <>
-                    <th className="px-2 py-2">Tee club</th>
-                    <th className="px-2 py-2">Bunkers</th>
-                    <th className="px-2 py-2">1st putt</th>
-                    <th className="px-2 py-2">Pen</th>
-                  </>
-                )}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {rows.map((row) => {
-                const snapshot = holesByNumber.get(row.hole_number)
-                return (
-                  <tr key={row.hole_number}>
-                    <td className="px-3 py-1.5 font-medium tabular-nums">{row.hole_number}</td>
-                    <td className="px-2 py-1.5 tabular-nums text-slate-500 dark:text-slate-400">
-                      {snapshot?.par ?? '—'}
-                    </td>
-                    <td className="px-2 py-1.5 tabular-nums text-slate-500 dark:text-slate-400">
-                      {snapshot?.yardage ?? '—'}
-                    </td>
-                    <td className="px-2 py-1.5">
-                      <NumberCell
-                        label={`Score for hole ${row.hole_number}`}
-                        value={row.strokes}
-                        min={1}
-                        max={20}
-                        onChange={(v) => patch(row.hole_number, { strokes: v })}
-                      />
-                    </td>
-                    <td className="px-2 py-1.5">
-                      <NumberCell
-                        label={`Putts for hole ${row.hole_number}`}
-                        value={row.putts}
-                        min={0}
-                        max={10}
-                        onChange={(v) => patch(row.hole_number, { putts: v })}
-                      />
-                    </td>
-
-                    <td className="px-2 py-1.5">
-                      <select
-                        aria-label={`Tee shot result for hole ${row.hole_number}`}
-                        className="input !min-h-0 !py-1 !text-sm"
-                        value={row.tee_accuracy ?? ''}
-                        onChange={(e) =>
-                          patch(row.hole_number, {
-                            tee_accuracy: (e.target.value || null) as TeeAccuracy | null,
-                          })
-                        }
-                      >
-                        <option value="">—</option>
-                        {ACCURACIES.map((a) => (
-                          <option key={a} value={a}>
-                            {a === 'hit' ? targetLabel(snapshot?.par ?? null) : ACCURACY_LABELS[a]}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-
-                    {showDetail && (
-                      <>
-                        <td className="px-2 py-1.5">
-                          <select
-                            aria-label={`Tee club for hole ${row.hole_number}`}
-                            className="input !min-h-0 !py-1 !text-sm"
-                            value={row.tee_club_id ?? ''}
-                            onChange={(e) =>
-                              patch(row.hole_number, { tee_club_id: e.target.value || null })
-                            }
-                          >
-                            <option value="">—</option>
-                            {clubs.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {c.label}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                        <td className="px-2 py-1.5">
-                          <div className="flex gap-2 text-xs">
-                            <label className="inline-flex items-center gap-1">
-                              <input
-                                type="checkbox"
-                                checked={row.fairway_bunker}
-                                onChange={(e) =>
-                                  patch(row.hole_number, { fairway_bunker: e.target.checked })
-                                }
-                              />
-                              Fwy
-                            </label>
-                            <label className="inline-flex items-center gap-1">
-                              <input
-                                type="checkbox"
-                                checked={row.greenside_bunker}
-                                onChange={(e) =>
-                                  patch(row.hole_number, { greenside_bunker: e.target.checked })
-                                }
-                              />
-                              Grn
-                            </label>
-                          </div>
-                        </td>
-                        <td className="px-2 py-1.5">
-                          <NumberCell
-                            label={`First putt distance for hole ${row.hole_number}`}
-                            value={row.first_putt_feet}
-                            min={0}
-                            max={200}
-                            suffix="ft"
-                            onChange={(v) => patch(row.hole_number, { first_putt_feet: v })}
-                          />
-                        </td>
-                        <td className="px-2 py-1.5">
-                          <div className="flex items-center gap-1">
-                            <NumberCell
-                              label={`Penalty strokes for hole ${row.hole_number}`}
-                              value={row.penalties === 0 ? null : row.penalties}
-                              min={0}
-                              max={10}
-                              onChange={(v) =>
-                                patch(row.hole_number, {
-                                  penalties: v ?? 0,
-                                  // A reason with no penalty is a contradiction
-                                  // the server rejects, so clear it here too.
-                                  penalty_type: v ? row.penalty_type : null,
-                                })
-                              }
-                            />
-                            {row.penalties > 0 && (
-                              <select
-                                aria-label={`Penalty reason for hole ${row.hole_number}`}
-                                className="input !min-h-0 !py-1 !text-xs"
-                                value={row.penalty_type ?? ''}
-                                onChange={(e) =>
-                                  patch(row.hole_number, {
-                                    penalty_type: (e.target.value || null) as never,
-                                  })
-                                }
-                              >
-                                <option value="">—</option>
-                                {PENALTY_TYPES.map((p) => (
-                                  <option key={p} value={p}>
-                                    {PENALTY_LABELS[p]}
-                                  </option>
-                                ))}
-                              </select>
-                            )}
-                          </div>
-                        </td>
-                      </>
-                    )}
-                  </tr>
-                )
-              })}
-            </tbody>
-            <tfoot className="border-t border-slate-200 font-semibold dark:border-slate-700">
-              <tr>
-                <td className="px-3 py-2">Total</td>
-                <td className="px-2 py-2 tabular-nums">{round.summary.par || '—'}</td>
-                <td />
-                <td className="px-2 py-2 tabular-nums">{round.summary.strokes || '—'}</td>
-                <td className="px-2 py-2 tabular-nums">{round.summary.putts || '—'}</td>
-                <td className="px-2 py-2 text-xs font-normal text-slate-500 dark:text-slate-400">
-                  {round.summary.fairways.attempted > 0
-                    ? `${round.summary.fairways.made}/${round.summary.fairways.attempted} fairways`
-                    : '—'}
-                </td>
-                {showDetail && <td colSpan={4} />}
-              </tr>
-            </tfoot>
-          </table>
-        </div>
+        <RoundScorecard round={round} rows={rows} clubs={clubs} onPatch={patch} />
 
         <div className="flex items-center gap-3">
           <button
@@ -408,54 +195,6 @@ export default function RoundDetailPage() {
           }}
         />
       )}
-    </div>
-  )
-}
-
-/**
- * A numeric cell that treats an empty box as "no value", not as zero.
- *
- * That distinction is the whole reason this is not a plain number input: a hole
- * with no score is a hole that was picked up, and a hole with a score of zero
- * does not exist.
- */
-function NumberCell({
-  label,
-  value,
-  min,
-  max,
-  suffix,
-  onChange,
-}: {
-  label: string
-  value: number | null
-  min: number
-  max: number
-  suffix?: string
-  onChange: (value: number | null) => void
-}) {
-  return (
-    <div className="flex items-center gap-1">
-      <input
-        type="number"
-        inputMode="numeric"
-        aria-label={label}
-        className={cx('input !min-h-0 !w-16 !py-1 text-center !text-sm tabular-nums')}
-        value={value ?? ''}
-        min={min}
-        max={max}
-        onChange={(e) => {
-          const raw = e.target.value
-          if (raw === '') {
-            onChange(null)
-            return
-          }
-          const parsed = Number(raw)
-          if (Number.isNaN(parsed)) return
-          onChange(Math.min(max, Math.max(min, Math.trunc(parsed))))
-        }}
-      />
-      {suffix && <span className="text-xs text-slate-400">{suffix}</span>}
     </div>
   )
 }

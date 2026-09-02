@@ -3,6 +3,7 @@
  * that on every read, so there is exactly one definition of "green in
  * regulation" in the codebase and it is in Go.
  */
+import { formatShortDate } from './dates'
 import type { Nine, PenaltyType, Round, RoundHole, RoundHolePayload, Tally, TeeAccuracy } from '../types'
 
 /** Renders a score relative to par the way a leaderboard does. */
@@ -81,6 +82,36 @@ export const ACCURACY_LABELS: Record<TeeAccuracy, string> = {
   mishit: 'Mishit',
 }
 
+/** How a hole finished against its par. */
+export type ScoreOutcome = 'eagle' | 'birdie' | 'par' | 'bogey' | 'double'
+
+/**
+ * Which bucket a hole's score falls in, or null when either number is missing.
+ *
+ * The buckets are the ones ScoreCounts uses in Go - two under or better is one
+ * bucket and two over or worse is another - so the colours on a scorecard and
+ * the bars on the overview are grouping holes the same way. This is a lookup
+ * against a hole's own par, not a statistic over a round: the counting still
+ * happens on the server.
+ */
+export function scoreOutcome(strokes: number | null, par: number | null): ScoreOutcome | null {
+  if (strokes === null || par === null) return null
+  const toPar = strokes - par
+  if (toPar <= -2) return 'eagle'
+  if (toPar === -1) return 'birdie'
+  if (toPar === 0) return 'par'
+  if (toPar === 1) return 'bogey'
+  return 'double'
+}
+
+export const SCORE_OUTCOME_LABELS: Record<ScoreOutcome, string> = {
+  eagle: 'Eagle or better',
+  birdie: 'Birdie',
+  par: 'Par',
+  bogey: 'Bogey',
+  double: 'Double or worse',
+}
+
 export const PENALTY_LABELS: Record<PenaltyType, string> = {
   ob_lost: 'OB or lost',
   penalty_area: 'Penalty area',
@@ -95,6 +126,27 @@ export function holeNumbersFor(holes: number, nine: Nine | null | ''): number[] 
   const start = holes === 9 && nine === 'back' ? 10 : 1
   const count = holes === 9 ? 9 : 18
   return Array.from({ length: count }, (_, i) => start + i)
+}
+
+/**
+ * Names a round: the course, and the half of it when only half was played.
+ *
+ * A full eighteen is just the course, which is the assumption anyway. A nine
+ * takes its half in parentheses, because the two halves of a course rarely play
+ * alike and on a day somebody went round twice the date and the course alone do
+ * not tell the two cards apart.
+ */
+export function formatRoundLabel(
+  courseName: string,
+  holes: number,
+  nine: Nine | null | '',
+): string {
+  if (holes !== 9) return courseName
+  if (nine === 'front') return `${courseName} (Front)`
+  if (nine === 'back') return `${courseName} (Back)`
+  // A nine with no half recorded. Rare, and still worth saying it was a nine
+  // rather than letting it pass for a full round.
+  return `${courseName} (9 holes)`
 }
 
 /** Turns a stored hole into the payload that would save it unchanged. */
@@ -133,11 +185,7 @@ export function formatPlayedOn(playedOn: string): string {
   // YYYY-MM-DD as UTC midnight and can render as the day before.
   const [y, m, d] = playedOn.split('-').map(Number)
   if (!y || !m || !d) return playedOn
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
+  return formatShortDate(new Date(y, m - 1, d))
 }
 
 /** Today, as the local calendar date the API wants. */

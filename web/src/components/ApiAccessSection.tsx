@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError, api } from '../lib/api'
+import { formatShortDate } from '../lib/dates'
 import type { ApiKey, CreatedApiKey } from '../types'
 import { Alert, ConfirmDialog, Field, PlusIcon, Spinner, WarningIcon, cx } from './ui'
 
@@ -238,5 +239,5 @@ export function ApiAccessSection() {
 function formatDate(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return '—'
-  return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+  return formatShortDate(date)
 }

@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError, api, setStoredDeviceToken } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { formatShortDate } from '../lib/dates'
 import type { TrustedDevice } from '../types'
 import { Alert, Field, Spinner, XIcon } from './ui'
 import { RecoveryCodesPanel, RecoveryCodesStatus } from './RecoveryCodes'
@@ -18,7 +19,7 @@ function shortDate(value: string | null): string {
   if (!value) return '—'
   const parsed = new Date(value)
   if (Number.isNaN(parsed.getTime())) return '—'
-  return parsed.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+  return formatShortDate(parsed)
 }
 
 export function TwoFactorSection() {

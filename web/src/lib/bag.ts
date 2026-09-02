@@ -119,3 +119,43 @@ export function chartRows(clubs: Club[], clubTypes: string[], unit: DistanceUnit
     }
   })
 }
+
+/**
+ * A club in two or three characters, for the scorecard's club row.
+ *
+ * A label that is already short is already the answer: PW, SW and 3W are what
+ * those clubs are called, and no rule beats leaving them alone. Otherwise the
+ * type carries the letter and the label carries its leading number, which is
+ * the split that survives however a player writes them down - "5 Iron", "5i"
+ * and "4 Utility" all come out as the number and the type they are stored as.
+ * Anything else keeps its first two characters, so a driving iron somebody
+ * named Thriver stays Th rather than becoming a wood it is not. The full label
+ * is on the cell's tooltip either way.
+ */
+export function abbreviateClub(club: Club): string {
+  const label = club.label.trim()
+  const initials = () => label.slice(0, 2).replace(/^./, (c) => c.toUpperCase()) || '—'
+  if (label.length <= 3) return label
+  // Leading only: a model name like TSR3 is not a club number.
+  const number = label.match(/^(\d+)/)?.[1] ?? ''
+
+  switch (club.club_type) {
+    case 'driver':
+      return 'Dr'
+    case 'putter':
+      return 'Pt'
+    case 'wood':
+      return number ? `${number}W` : initials()
+    case 'hybrid':
+      return number ? `${number}H` : initials()
+    case 'iron':
+      return number ? `${number}i` : initials()
+    case 'wedge': {
+      // A wedge is named by its loft, wherever that number was written down.
+      const loft = label.match(/\d+/)?.[0] ?? (club.loft === null ? '' : String(Math.round(club.loft)))
+      return loft || initials()
+    }
+    default:
+      return initials()
+  }
+}

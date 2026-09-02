@@ -563,6 +563,8 @@ export interface StatPoint {
   played_on: string
   course_name: string
   holes: number
+  /** Which nine, on a nine-hole round. Null on a full round. */
+  nine: Nine | null
   strokes: number
   to_par: number
   putts: number
@@ -590,13 +592,43 @@ export interface HandicapStats {
   unofficial: boolean
 }
 
-export interface Overview {
-  window: number
-  rounds_counted: number
+/**
+ * Scoring over one length of card.
+ *
+ * Nines and eighteens are never averaged together: a combined figure describes
+ * neither round, since a stretch of nines drags it down without the game having
+ * changed. `best_to_par` is split for the same reason - a good nine would
+ * otherwise take the honour from every eighteen on the strength of being half
+ * as long.
+ */
+export interface Scoring {
+  /**
+   * Complete cards of this length in the window, and the denominator of the
+   * averages below. Not `rounds_counted`: a card with a hole left blank is not
+   * a score, and sits out rather than being counted short.
+   */
+  rounds: number
   average_score: number | null
   average_to_par: number | null
   best_to_par: number | null
+  /**
+   * Per round of this length. Eighteen greens give you roughly twice the putts
+   * of nine, so a figure averaged across both lengths tracks how often you went
+   * out for nine rather than how you putted.
+   */
   average_putts: number | null
+}
+
+export interface Overview {
+  window: number
+  rounds_counted: number
+  nine_hole: Scoring
+  eighteen_hole: Scoring
+  /**
+   * Whole rather than split: a penalty stroke is a discrete mistake rather than
+   * a count that scales with the holes played, so the two lengths are
+   * comparable in a way putts and strokes are not.
+   */
   average_penalties: number | null
   fairways: Tally
   greens_in_regulation: Tally
