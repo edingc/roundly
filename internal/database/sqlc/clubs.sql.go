@@ -9,17 +9,6 @@ import (
 	"context"
 )
 
-const countActiveClubs = `-- name: CountActiveClubs :one
-SELECT COUNT(*) FROM clubs WHERE user_id = ? AND active = 1
-`
-
-func (q *Queries) CountActiveClubs(ctx context.Context, userID string) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countActiveClubs, userID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const createClub = `-- name: CreateClub :exec
 INSERT INTO clubs (
     id, user_id, club_type, label, brand, model, loft, shaft, flex, notes,

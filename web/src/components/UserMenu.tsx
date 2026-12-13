@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
+import { useDismissableMenu } from '../lib/useDismissableMenu'
 import { Avatar } from './Avatar'
 import { ChevronDownIcon, cx } from './ui'
 
@@ -18,32 +19,7 @@ export function UserMenu() {
 
   const [open, setOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
-  const containerRef = useRef<HTMLDivElement>(null)
-  const buttonRef = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-
-    function onPointerDown(event: MouseEvent | TouchEvent) {
-      if (!containerRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return
-      setOpen(false)
-      // Escape should hand control back where it came from, not drop it on the
-      // document.
-      buttonRef.current?.focus()
-    }
-
-    document.addEventListener('mousedown', onPointerDown)
-    document.addEventListener('touchstart', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown)
-      document.removeEventListener('touchstart', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open])
+  const { containerRef, buttonRef } = useDismissableMenu(open, setOpen)
 
   async function handleSignOut() {
     setSigningOut(true)

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
-import { ApiError, googleLoginUrl } from '../lib/api'
+import { describeFormError, googleLoginUrl } from '../lib/api'
 import { AuthShell, OrDivider } from '../components/AuthShell'
 import { Alert, Field, GoogleIcon, Spinner } from '../components/ui'
 
@@ -33,12 +33,12 @@ export default function SignUpPage() {
     try {
       await signUp(email, password, displayName)
     } catch (error) {
-      if (error instanceof ApiError) {
-        if (error.isValidation) setFieldErrors(error.fields)
-        else setFormError(error.message)
-      } else {
-        setFormError('Could not reach the server. Check your connection and try again.')
-      }
+      const { fields, message } = describeFormError(
+        error,
+        'Could not reach the server. Check your connection and try again.',
+      )
+      setFieldErrors(fields)
+      setFormError(message)
       setSubmitting(false)
     }
   }

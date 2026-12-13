@@ -91,28 +91,6 @@ func (q *Queries) GetHoleByNumber(ctx context.Context, arg GetHoleByNumberParams
 	return i, err
 }
 
-const getHoleTeeDetail = `-- name: GetHoleTeeDetail :one
-SELECT id, hole_id, tee_id, par, yardage FROM hole_tee_details WHERE hole_id = ? AND tee_id = ?
-`
-
-type GetHoleTeeDetailParams struct {
-	HoleID string
-	TeeID  string
-}
-
-func (q *Queries) GetHoleTeeDetail(ctx context.Context, arg GetHoleTeeDetailParams) (HoleTeeDetail, error) {
-	row := q.db.QueryRowContext(ctx, getHoleTeeDetail, arg.HoleID, arg.TeeID)
-	var i HoleTeeDetail
-	err := row.Scan(
-		&i.ID,
-		&i.HoleID,
-		&i.TeeID,
-		&i.Par,
-		&i.Yardage,
-	)
-	return i, err
-}
-
 const listHoleTeeDetailsByCourse = `-- name: ListHoleTeeDetailsByCourse :many
 SELECT d.id, d.hole_id, d.tee_id, d.par, d.yardage FROM hole_tee_details d
 JOIN holes h ON h.id = d.hole_id

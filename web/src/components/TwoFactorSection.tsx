@@ -7,20 +7,12 @@
  * broken — the same rule the Google button and the geocoding hint follow.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { ApiError, api, setStoredDeviceToken } from '../lib/api'
+import { ApiError, api, describeFormError, setStoredDeviceToken } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import { formatShortDate } from '../lib/dates'
+import { formatDateOrDash } from '../lib/dates'
 import type { TrustedDevice } from '../types'
 import { Alert, Field, Spinner, XIcon } from './ui'
 import { RecoveryCodesPanel, RecoveryCodesStatus } from './RecoveryCodes'
-
-/** Renders an ISO timestamp as a plain date, or a dash when there isn't one. */
-function shortDate(value: string | null): string {
-  if (!value) return '—'
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return '—'
-  return formatShortDate(parsed)
-}
 
 export function TwoFactorSection() {
   const { user, emailEnabled, refreshUser } = useAuth()
@@ -86,8 +78,8 @@ export function TwoFactorSection() {
           : 'Sign-in codes are off.',
       )
     } catch (err) {
-      if (err instanceof ApiError && err.isValidation) setErrors(err.fields)
-      else setErrors({ current_password: err instanceof ApiError ? err.message : 'Something went wrong.' })
+      const { fields, message } = describeFormError(err, 'Something went wrong.')
+      setErrors(message !== null ? { current_password: message } : fields)
     } finally {
       setSaving(false)
     }
@@ -103,8 +95,8 @@ export function TwoFactorSection() {
       setFreshCodes(recovery_codes)
       await refreshUser()
     } catch (err) {
-      if (err instanceof ApiError && err.isValidation) setErrors(err.fields)
-      else setErrors({ current_password: err instanceof ApiError ? err.message : 'Something went wrong.' })
+      const { fields, message } = describeFormError(err, 'Something went wrong.')
+      setErrors(message !== null ? { current_password: message } : fields)
     } finally {
       setRegenerating(false)
     }
@@ -249,7 +241,7 @@ export function TwoFactorSection() {
                       )}
                     </p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Trusted {shortDate(device.created_at)} · last used {shortDate(device.last_used_at)}
+                      Trusted {formatDateOrDash(device.created_at)} · last used {formatDateOrDash(device.last_used_at)}
                     </p>
                   </div>
                   <button

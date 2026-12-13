@@ -38,3 +38,16 @@ export function formatShortDate(date: Date): string {
 function isAbbreviated(short: string, full: string): boolean {
   return short !== full && !short.endsWith('.') && /\p{L}$/u.test(short)
 }
+
+/**
+ * Renders an ISO timestamp as a short date, or a dash when there isn't one —
+ * null, or a string that doesn't parse. Several screens show a "last used" or
+ * "created" timestamp that is sometimes absent; this is the one place that
+ * decides what absent looks like.
+ */
+export function formatDateOrDash(value: string | null): string {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  return formatShortDate(date)
+}

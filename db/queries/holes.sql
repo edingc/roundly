@@ -22,9 +22,6 @@ INSERT INTO hole_tee_details (id, hole_id, tee_id, par, yardage)
 VALUES (?, ?, ?, ?, ?)
 ON CONFLICT(hole_id, tee_id) DO UPDATE SET par = excluded.par, yardage = excluded.yardage;
 
--- name: GetHoleTeeDetail :one
-SELECT * FROM hole_tee_details WHERE hole_id = ? AND tee_id = ?;
-
 -- name: ListHoleTeeDetailsByHole :many
 SELECT * FROM hole_tee_details WHERE hole_id = ?;
 

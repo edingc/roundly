@@ -10,6 +10,7 @@ import (
 	"github.com/edingc/roundly/internal/course"
 	"github.com/edingc/roundly/internal/database/sqlc"
 	"github.com/edingc/roundly/internal/httpx"
+	"github.com/edingc/roundly/internal/sqltypes"
 	"github.com/edingc/roundly/internal/timex"
 )
 
@@ -169,8 +170,8 @@ func (s *Service) Export(ctx context.Context, userID string) (*AccountExport, er
 			Shaft:             c.Shaft,
 			Flex:              c.Flex,
 			Notes:             c.Notes,
-			ExpectedCarry:     intPtr(c.ExpectedCarry),
-			AverageDispersion: intPtr(c.AverageDispersion),
+			ExpectedCarry:     sqltypes.IntPtr(c.ExpectedCarry),
+			AverageDispersion: sqltypes.IntPtr(c.AverageDispersion),
 			Status:            clubStatus(c),
 			RetiredAt:         c.RetiredAt,
 			DisplayOrder:      int(c.DisplayOrder),
@@ -253,14 +254,6 @@ func clubStatus(c sqlc.Club) string {
 	}
 }
 
-func intPtr(v *int64) *int {
-	if v == nil {
-		return nil
-	}
-	n := int(*v)
-	return &n
-}
-
 // exportRounds gathers every round with its holes.
 //
 // Two queries rather than one per round: a season is a couple of hundred rounds
@@ -306,14 +299,14 @@ func (s *Service) exportRounds(ctx context.Context, userID string) ([]RoundExpor
 			}
 			holes = append(holes, RoundHoleExport{
 				HoleNumber:      int(h.HoleNumber),
-				Par:             int64PtrToIntPtr(h.Par),
-				Yardage:         int64PtrToIntPtr(h.Yardage),
-				StrokeIndex:     int64PtrToIntPtr(h.StrokeIndex),
-				Strokes:         int64PtrToIntPtr(h.Strokes),
-				Putts:           int64PtrToIntPtr(h.Putts),
+				Par:             sqltypes.IntPtr(h.Par),
+				Yardage:         sqltypes.IntPtr(h.Yardage),
+				StrokeIndex:     sqltypes.IntPtr(h.StrokeIndex),
+				Strokes:         sqltypes.IntPtr(h.Strokes),
+				Putts:           sqltypes.IntPtr(h.Putts),
 				TeeClubLabel:    clubLabel,
 				TeeAccuracy:     h.TeeAccuracy,
-				FirstPuttFeet:   int64PtrToIntPtr(h.FirstPuttFeet),
+				FirstPuttFeet:   sqltypes.IntPtr(h.FirstPuttFeet),
 				FairwayBunker:   h.FairwayBunker != 0,
 				GreensideBunker: h.GreensideBunker != 0,
 				Penalties:       int(h.Penalties),
@@ -324,7 +317,7 @@ func (s *Service) exportRounds(ctx context.Context, userID string) ([]RoundExpor
 			CourseName:   r.CourseName,
 			TeeName:      r.TeeName,
 			CourseRating: r.CourseRating,
-			SlopeRating:  int64PtrToIntPtr(r.SlopeRating),
+			SlopeRating:  sqltypes.IntPtr(r.SlopeRating),
 			PlayedOn:     r.PlayedOn,
 			Status:       r.Status,
 			EntryMode:    r.EntryMode,
@@ -335,12 +328,4 @@ func (s *Service) exportRounds(ctx context.Context, userID string) ([]RoundExpor
 		})
 	}
 	return out, nil
-}
-
-func int64PtrToIntPtr(v *int64) *int {
-	if v == nil {
-		return nil
-	}
-	converted := int(*v)
-	return &converted
 }

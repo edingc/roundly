@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ApiError, api } from '../lib/api'
-import { formatShortDate } from '../lib/dates'
+import { ApiError, api, describeFormError } from '../lib/api'
+import { formatDateOrDash } from '../lib/dates'
 import type { ApiKey, CreatedApiKey } from '../types'
 import { Alert, ConfirmDialog, Field, PlusIcon, Spinner, WarningIcon, cx } from './ui'
 
@@ -62,8 +62,8 @@ export function ApiAccessSection() {
       setShowForm(false)
       await load()
     } catch (err) {
-      if (err instanceof ApiError && err.isValidation) setFormErrors(err.fields)
-      else setFormErrors({ name: err instanceof ApiError ? err.message : 'Could not create a key.' })
+      const { fields, message } = describeFormError(err, 'Could not create a key.')
+      setFormErrors(message !== null ? { name: message } : fields)
     } finally {
       setCreating(false)
     }
@@ -146,9 +146,9 @@ export function ApiAccessSection() {
                     {'…'}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    Read-only · Created {formatDate(key.created_at)} · Last used{' '}
-                    {key.last_used_at ? formatDate(key.last_used_at) : 'never'}
-                    {key.expires_at && ` · Expires ${formatDate(key.expires_at)}`}
+                    Read-only · Created {formatDateOrDash(key.created_at)} · Last used{' '}
+                    {key.last_used_at ? formatDateOrDash(key.last_used_at) : 'never'}
+                    {key.expires_at && ` · Expires ${formatDateOrDash(key.expires_at)}`}
                   </p>
                 </div>
                 <button
@@ -234,10 +234,4 @@ export function ApiAccessSection() {
       )}
     </section>
   )
-}
-
-function formatDate(iso: string): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return '—'
-  return formatShortDate(date)
 }

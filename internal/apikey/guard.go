@@ -83,7 +83,7 @@ func Guard(service *Service, requests, failures *ratelimit.Limiter) func(http.Ha
 			//    key-authenticated request against the failure budget, which
 			//    silently capped a working key at this limiter's 20/min however
 			//    high API_KEY_RATE_LIMIT was set.
-			ip := clientIP(r)
+			ip := httpx.ClientIP(r)
 			if blocked, resetAt := failures.Exceeded("fail:"+ip, time.Now()); blocked {
 				writeRateLimited(w, r, failures, 0, resetAt)
 				return
@@ -142,7 +142,7 @@ func reject(w http.ResponseWriter, r *http.Request, reason, presented string, er
 		"reason", reason,
 		"method", r.Method,
 		"path", r.URL.Path,
-		"ip", clientIP(r),
+		"ip", httpx.ClientIP(r),
 		// Only the public prefix, and only when the value is shaped like one of
 		// ours, so a hostile credential is never echoed into the log.
 		"key_prefix", SafePrefix(presented),
@@ -165,14 +165,4 @@ func writeRateLimited(w http.ResponseWriter, r *http.Request, l *ratelimit.Limit
 	w.Header().Set("Retry-After", strconv.Itoa(retry))
 	httpx.Error(w, r, httpx.TooManyRequests(
 		"Too many requests. Try again in "+strconv.Itoa(retry)+" seconds."))
-}
-
-func clientIP(r *http.Request) string {
-	// middleware.RealIP has already normalized RemoteAddr where a trusted proxy
-	// header was present.
-	host, _, found := strings.Cut(r.RemoteAddr, ":")
-	if !found {
-		return r.RemoteAddr
-	}
-	return host
 }

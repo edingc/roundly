@@ -5,8 +5,16 @@
  * in, which fields a club type carries, the gaps between clubs — so there is
  * nothing stored to keep in sync and nothing to migrate when a club changes.
  */
-import type { Club } from '../types'
+import type { Bag, Club } from '../types'
 import { fromYards, type DistanceUnit } from './units'
+
+/**
+ * A bag that names no clubs, for a round that cannot reach the server for its
+ * owner's actual bag - it should still render, just with nothing to pick from.
+ */
+export function emptyBag(): Bag {
+  return { active: [], benched: [], retired: [], active_count: 0, club_limit: 0, over_limit: false }
+}
 
 /**
  * Whether a club type gets the full spec set: loft, flex, expected carry, and

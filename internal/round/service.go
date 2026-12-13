@@ -12,6 +12,7 @@ import (
 	"github.com/edingc/roundly/internal/database/sqlc"
 	"github.com/edingc/roundly/internal/httpx"
 	"github.com/edingc/roundly/internal/id"
+	"github.com/edingc/roundly/internal/sqltypes"
 	"github.com/edingc/roundly/internal/timex"
 )
 
@@ -105,7 +106,7 @@ func (s *Service) Start(ctx context.Context, userID string, in StartInput) (*Rou
 		TeeName:       tee.Name,
 		TeeColor:      &tee.Color,
 		CourseRating:  ratingFor(tee, in.Holes, in.Nine, gender),
-		SlopeRating:   intPtrToInt64Ptr(slopeFor(tee, in.Holes, in.Nine, gender)),
+		SlopeRating:   sqltypes.Int64Ptr(slopeFor(tee, in.Holes, in.Nine, gender)),
 		PlayedOn:      in.PlayedOn,
 		StartedAt:     startedAt,
 		Status:        StatusInProgress,
@@ -128,9 +129,9 @@ func (s *Service) Start(ctx context.Context, userID string, in StartInput) (*Rou
 				ID:          id.New(),
 				RoundID:     roundID,
 				HoleNumber:  int64(n),
-				Par:         intPtrToInt64Ptr(par),
-				Yardage:     intPtrToInt64Ptr(yardage),
-				StrokeIndex: intPtrToInt64Ptr(strokeIndex),
+				Par:         sqltypes.Int64Ptr(par),
+				Yardage:     sqltypes.Int64Ptr(yardage),
+				StrokeIndex: sqltypes.Int64Ptr(strokeIndex),
 			}); err != nil {
 				return fmt.Errorf("create round hole %d: %w", n, err)
 			}
@@ -167,13 +168,9 @@ func (s *Service) List(ctx context.Context, userID string, limit, offset int) (*
 		return nil, httpx.Internal(fmt.Errorf("count rounds: %w", err))
 	}
 
-	items := make([]Round, 0, len(rows))
-	for _, row := range rows {
-		full, err := s.assemble(ctx, row)
-		if err != nil {
-			return nil, err
-		}
-		items = append(items, *full)
+	items, err := s.assembleAll(ctx, userID, rows)
+	if err != nil {
+		return nil, err
 	}
 	return &Page{Items: items, Total: int(total), Limit: limit, Offset: offset}, nil
 }
@@ -191,15 +188,7 @@ func (s *Service) ListByStatus(ctx context.Context, userID, status string) ([]Ro
 	if err != nil {
 		return nil, httpx.Internal(fmt.Errorf("list rounds by status: %w", err))
 	}
-	items := make([]Round, 0, len(rows))
-	for _, row := range rows {
-		full, err := s.assemble(ctx, row)
-		if err != nil {
-			return nil, err
-		}
-		items = append(items, *full)
-	}
-	return items, nil
+	return s.assembleAll(ctx, userID, rows)
 }
 
 // MetaInput is the round-level detail a player can change after the fact.
@@ -299,14 +288,14 @@ func (s *Service) SaveHoles(ctx context.Context, userID, roundID string, holes [
 				ID:              id.New(),
 				RoundID:         roundID,
 				HoleNumber:      int64(h.HoleNumber),
-				Par:             intPtrToInt64Ptr(h.Par),
-				Strokes:         intPtrToInt64Ptr(h.Strokes),
-				Putts:           intPtrToInt64Ptr(h.Putts),
+				Par:             sqltypes.Int64Ptr(h.Par),
+				Strokes:         sqltypes.Int64Ptr(h.Strokes),
+				Putts:           sqltypes.Int64Ptr(h.Putts),
 				TeeClubID:       h.TeeClubID,
 				TeeAccuracy:     h.TeeAccuracy,
-				FirstPuttFeet:   intPtrToInt64Ptr(h.FirstPuttFeet),
-				FairwayBunker:   boolToInt64(h.FairwayBunker),
-				GreensideBunker: boolToInt64(h.GreensideBunker),
+				FirstPuttFeet:   sqltypes.Int64Ptr(h.FirstPuttFeet),
+				FairwayBunker:   sqltypes.BoolToInt64(h.FairwayBunker),
+				GreensideBunker: sqltypes.BoolToInt64(h.GreensideBunker),
 				Penalties:       int64(h.Penalties),
 				PenaltyType:     h.PenaltyType,
 			}); err != nil {
@@ -480,6 +469,75 @@ func (s *Service) labelClubs(ctx context.Context, userID string, holes []Hole) e
 		}
 	}
 	return nil
+}
+
+// assembleAll builds a page's worth of rounds in three queries total rather
+// than one holes query and one whole-bag query per round - the same batching
+// internal/stats already does across every round a user has ever played, via
+// ListAllRoundHolesByUser. Get, SaveHole(s), and Start still go through
+// assemble: they handle one round, so there is nothing to batch, and the
+// whole bag would otherwise load on every single-round read.
+func (s *Service) assembleAll(ctx context.Context, userID string, rows []sqlc.Round) ([]Round, error) {
+	holeRows, err := s.db.Queries.ListAllRoundHolesByUser(ctx, userID)
+	if err != nil {
+		return nil, httpx.Internal(fmt.Errorf("list round holes: %w", err))
+	}
+	byRound := make(map[string][]sqlc.RoundHole, len(rows))
+	for _, h := range holeRows {
+		byRound[h.RoundID] = append(byRound[h.RoundID], h)
+	}
+
+	labels, err := s.clubLabelsFor(ctx, userID, holeRows)
+	if err != nil {
+		return nil, err
+	}
+
+	items := make([]Round, 0, len(rows))
+	for _, row := range rows {
+		out := toRound(row)
+		holes := byRound[row.ID]
+		out.Holes = make([]Hole, 0, len(holes))
+		for _, hr := range holes {
+			h := toHole(hr)
+			if h.TeeClubID != nil {
+				if label, ok := labels[*h.TeeClubID]; ok {
+					h.TeeClubLabel = &label
+				}
+			}
+			out.Holes = append(out.Holes, h)
+		}
+		out.Summary = Summarize(out.Holes)
+		out.Differential = DifferentialFor(out.CourseRating, out.SlopeRating, out.Summary, out.HolesIntended)
+		items = append(items, out)
+	}
+	return items, nil
+}
+
+// clubLabelsFor loads the bag once for a whole page of rounds, and only if
+// some hole in it actually names a club - the same guard labelClubs applies
+// per round, raised one level so a page of rounds with no clubs recorded
+// costs nothing extra.
+func (s *Service) clubLabelsFor(ctx context.Context, userID string, holeRows []sqlc.RoundHole) (map[string]string, error) {
+	needed := false
+	for _, h := range holeRows {
+		if h.TeeClubID != nil {
+			needed = true
+			break
+		}
+	}
+	if !needed {
+		return nil, nil
+	}
+
+	clubs, err := s.db.Queries.ListClubsByUser(ctx, userID)
+	if err != nil {
+		return nil, httpx.Internal(fmt.Errorf("list clubs: %w", err))
+	}
+	labels := make(map[string]string, len(clubs))
+	for _, c := range clubs {
+		labels[c.ID] = c.Label
+	}
+	return labels, nil
 }
 
 // holeNumbers is which holes a round covers.

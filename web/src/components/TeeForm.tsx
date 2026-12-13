@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Tee, TeePayload } from '../types'
+import { describeFormError } from '../lib/api'
 import { Alert, Field, Spinner, cx } from './ui'
 
 /** Presets cover the common cases; the color input allows anything else. */
@@ -431,9 +432,9 @@ export function TeeDialog({
     try {
       await onSubmit(teeFormToPayload(values, holeCount))
     } catch (error) {
-      const apiError = error as { fields?: Record<string, string>; message?: string }
-      if (apiError.fields && Object.keys(apiError.fields).length > 0) setErrors(apiError.fields)
-      else setFormError(apiError.message ?? 'Could not save the tee.')
+      const { fields, message } = describeFormError(error, 'Could not save the tee.')
+      setErrors(fields)
+      setFormError(message)
       setSaving(false)
     }
   }

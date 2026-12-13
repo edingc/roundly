@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
-import { ApiError, api, googleLoginUrl } from '../lib/api'
+import { api, describeFormError, googleLoginUrl } from '../lib/api'
 import type { TwoFactorChallenge } from '../types'
 import { AuthShell, OrDivider } from '../components/AuthShell'
 import { Alert, Field, GoogleIcon, Spinner } from '../components/ui'
@@ -33,12 +33,12 @@ export default function LoginPage() {
 
   /** Turns any thrown failure into something the form can show. */
   function showError(error: unknown) {
-    if (error instanceof ApiError) {
-      if (error.isValidation) setFieldErrors(error.fields)
-      else setFormError(error.message)
-    } else {
-      setFormError('Could not reach the server. Check your connection and try again.')
-    }
+    const { fields, message } = describeFormError(
+      error,
+      'Could not reach the server. Check your connection and try again.',
+    )
+    setFieldErrors(fields)
+    setFormError(message)
   }
 
   async function handleSubmit(event: React.FormEvent) {

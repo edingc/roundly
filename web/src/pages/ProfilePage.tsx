@@ -19,7 +19,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ApiError, api, setSession } from '../lib/api'
+import { ApiError, api, describeFormError, setSession } from '../lib/api'
 import { useAuth, useDistanceUnit } from '../lib/auth'
 import { usePreferences, type StrokeIndexLabel } from '../lib/preferences'
 import { useTheme, type Theme } from '../lib/theme'
@@ -161,8 +161,8 @@ export default function ProfilePage() {
 
   const applyError = useCallback(
     (err: unknown, fallbackField: string, setErrors: (e: Record<string, string>) => void) => {
-      if (err instanceof ApiError && err.isValidation) setErrors(err.fields)
-      else setErrors({ [fallbackField]: err instanceof ApiError ? err.message : 'Something went wrong.' })
+      const { fields, message } = describeFormError(err, 'Something went wrong.')
+      setErrors(message !== null ? { [fallbackField]: message } : fields)
     },
     [],
   )

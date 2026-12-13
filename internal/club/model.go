@@ -5,7 +5,10 @@
 // by any signed-in user, every read and write here is scoped to the owner.
 package club
 
-import "github.com/edingc/roundly/internal/database/sqlc"
+import (
+	"github.com/edingc/roundly/internal/database/sqlc"
+	"github.com/edingc/roundly/internal/sqltypes"
+)
 
 // Status is a club's place in the bag. It is derived from the active flag and
 // retired_at rather than stored separately, so the two can never disagree.
@@ -114,28 +117,12 @@ func toClub(row sqlc.Club) Club {
 		Shaft:             row.Shaft,
 		Flex:              row.Flex,
 		Notes:             row.Notes,
-		ExpectedCarry:     int64PtrToIntPtr(row.ExpectedCarry),
-		AverageDispersion: int64PtrToIntPtr(row.AverageDispersion),
+		ExpectedCarry:     sqltypes.IntPtr(row.ExpectedCarry),
+		AverageDispersion: sqltypes.IntPtr(row.AverageDispersion),
 		Status:            statusOf(row),
 		RetiredAt:         row.RetiredAt,
 		DisplayOrder:      int(row.DisplayOrder),
 		CreatedAt:         row.CreatedAt,
 		UpdatedAt:         row.UpdatedAt,
 	}
-}
-
-func int64PtrToIntPtr(v *int64) *int {
-	if v == nil {
-		return nil
-	}
-	converted := int(*v)
-	return &converted
-}
-
-func intToInt64Ptr(v *int) *int64 {
-	if v == nil {
-		return nil
-	}
-	converted := int64(*v)
-	return &converted
 }

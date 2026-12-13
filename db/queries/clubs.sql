@@ -32,6 +32,3 @@ DELETE FROM clubs WHERE id = ?;
 -- name: MaxClubDisplayOrder :one
 SELECT CAST(IFNULL(MAX(display_order), -1) AS INTEGER) AS max_order
 FROM clubs WHERE user_id = ?;
-
--- name: CountActiveClubs :one
-SELECT COUNT(*) FROM clubs WHERE user_id = ? AND active = 1;

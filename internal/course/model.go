@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/edingc/roundly/internal/database/sqlc"
+	"github.com/edingc/roundly/internal/sqltypes"
 )
 
 // Location is where a course is, in parts.
@@ -55,11 +56,11 @@ func joinParts(separator string, parts ...*string) string {
 // field on the form stores NULL rather than an empty string.
 func (l Location) normalized() Location {
 	return Location{
-		Street:     normalizeOptional(l.Street),
-		City:       normalizeOptional(l.City),
-		Region:     normalizeOptional(l.Region),
-		PostalCode: normalizeOptional(l.PostalCode),
-		Country:    normalizeOptional(l.Country),
+		Street:     sqltypes.NormalizeOptional(l.Street),
+		City:       sqltypes.NormalizeOptional(l.City),
+		Region:     sqltypes.NormalizeOptional(l.Region),
+		PostalCode: sqltypes.NormalizeOptional(l.PostalCode),
+		Country:    sqltypes.NormalizeOptional(l.Country),
 	}
 }
 
@@ -181,28 +182,20 @@ func toTee(row sqlc.Tee, totalYardage int) Tee {
 		Name:                    row.Name,
 		Color:                   row.Color,
 		CourseRatingMen:         row.CourseRatingMen,
-		SlopeRatingMen:          int64PtrToIntPtr(row.SlopeRatingMen),
+		SlopeRatingMen:          sqltypes.IntPtr(row.SlopeRatingMen),
 		CourseRatingWomen:       row.CourseRatingWomen,
-		SlopeRatingWomen:        int64PtrToIntPtr(row.SlopeRatingWomen),
+		SlopeRatingWomen:        sqltypes.IntPtr(row.SlopeRatingWomen),
 		Front9CourseRatingMen:   row.Front9CourseRatingMen,
-		Front9SlopeRatingMen:    int64PtrToIntPtr(row.Front9SlopeRatingMen),
+		Front9SlopeRatingMen:    sqltypes.IntPtr(row.Front9SlopeRatingMen),
 		Back9CourseRatingMen:    row.Back9CourseRatingMen,
-		Back9SlopeRatingMen:     int64PtrToIntPtr(row.Back9SlopeRatingMen),
+		Back9SlopeRatingMen:     sqltypes.IntPtr(row.Back9SlopeRatingMen),
 		Front9CourseRatingWomen: row.Front9CourseRatingWomen,
-		Front9SlopeRatingWomen:  int64PtrToIntPtr(row.Front9SlopeRatingWomen),
+		Front9SlopeRatingWomen:  sqltypes.IntPtr(row.Front9SlopeRatingWomen),
 		Back9CourseRatingWomen:  row.Back9CourseRatingWomen,
-		Back9SlopeRatingWomen:   int64PtrToIntPtr(row.Back9SlopeRatingWomen),
+		Back9SlopeRatingWomen:   sqltypes.IntPtr(row.Back9SlopeRatingWomen),
 		TotalYardage:            totalYardage,
 		DisplayOrder:            int(row.DisplayOrder),
 	}
-}
-
-func int64PtrToIntPtr(v *int64) *int {
-	if v == nil {
-		return nil
-	}
-	converted := int(*v)
-	return &converted
 }
 
 func toHole(row sqlc.Hole, details []TeeDetail) Hole {

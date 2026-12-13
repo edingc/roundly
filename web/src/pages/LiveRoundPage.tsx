@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, api } from '../lib/api'
+import { emptyBag } from '../lib/bag'
 import {
   ACCURACY_LABELS,
   PENALTY_LABELS,
@@ -26,7 +27,7 @@ import {
   isOnline,
   pendingCount,
 } from '../lib/roundQueue'
-import type { Bag, Club, Round, RoundHolePayload, TeeAccuracy } from '../types'
+import type { Club, Round, RoundHolePayload, TeeAccuracy } from '../types'
 import { Alert, PageSpinner, Spinner, cx } from '../components/ui'
 
 export default function LiveRoundPage() {
@@ -51,14 +52,7 @@ export default function LiveRoundPage() {
       try {
         const [loaded, bag] = await Promise.all([
           api.getRound(roundID),
-          api.getBag().catch(() => ({
-            active: [],
-            benched: [],
-            retired: [],
-            active_count: 0,
-            club_limit: 0,
-            over_limit: false,
-          }) as Bag),
+          api.getBag().catch(() => emptyBag()),
         ])
         if (cancelled) return
         adopt(loaded)

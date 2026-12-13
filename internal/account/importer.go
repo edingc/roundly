@@ -11,6 +11,7 @@ import (
 	"github.com/edingc/roundly/internal/httpx"
 	"github.com/edingc/roundly/internal/id"
 	"github.com/edingc/roundly/internal/round"
+	"github.com/edingc/roundly/internal/sqltypes"
 	"github.com/edingc/roundly/internal/timex"
 )
 
@@ -219,7 +220,7 @@ func (s *Service) restoreRound(
 			CourseName:   strings.TrimSpace(r.CourseName),
 			TeeName:      strings.TrimSpace(r.TeeName),
 			CourseRating: r.CourseRating,
-			SlopeRating:  int64Ptr(r.SlopeRating),
+			SlopeRating:  sqltypes.Int64Ptr(r.SlopeRating),
 			PlayedOn:     r.PlayedOn,
 			// Created in progress and then moved, because the schema requires a
 			// completed round to carry a completion time and CreateRound does
@@ -249,16 +250,16 @@ func (s *Service) restoreRound(
 				ID:              id.New(),
 				RoundID:         roundID,
 				HoleNumber:      int64(h.HoleNumber),
-				Par:             int64Ptr(h.Par),
-				Yardage:         int64Ptr(h.Yardage),
-				StrokeIndex:     int64Ptr(h.StrokeIndex),
-				Strokes:         int64Ptr(h.Strokes),
-				Putts:           int64Ptr(h.Putts),
+				Par:             sqltypes.Int64Ptr(h.Par),
+				Yardage:         sqltypes.Int64Ptr(h.Yardage),
+				StrokeIndex:     sqltypes.Int64Ptr(h.StrokeIndex),
+				Strokes:         sqltypes.Int64Ptr(h.Strokes),
+				Putts:           sqltypes.Int64Ptr(h.Putts),
 				TeeClubID:       clubID,
 				TeeAccuracy:     h.TeeAccuracy,
-				FirstPuttFeet:   int64Ptr(h.FirstPuttFeet),
-				FairwayBunker:   boolToInt64(h.FairwayBunker),
-				GreensideBunker: boolToInt64(h.GreensideBunker),
+				FirstPuttFeet:   sqltypes.Int64Ptr(h.FirstPuttFeet),
+				FairwayBunker:   sqltypes.BoolToInt64(h.FairwayBunker),
+				GreensideBunker: sqltypes.BoolToInt64(h.GreensideBunker),
 				Penalties:       int64(h.Penalties),
 				PenaltyType:     h.PenaltyType,
 			}); err != nil {
@@ -282,13 +283,6 @@ func (s *Service) restoreRound(
 
 func roundKey(playedOn, courseName string) string {
 	return playedOn + "\x00" + strings.ToLower(strings.TrimSpace(courseName))
-}
-
-func boolToInt64(b bool) int64 {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 // importProfile fills only the fields that are currently empty. A restore is
@@ -445,8 +439,8 @@ func (s *Service) importClubs(ctx context.Context, userID string, clubs []ClubEx
 				Shaft:             in.Shaft,
 				Flex:              in.Flex,
 				Notes:             in.Notes,
-				ExpectedCarry:     int64Ptr(in.ExpectedCarry),
-				AverageDispersion: int64Ptr(in.AverageDispersion),
+				ExpectedCarry:     sqltypes.Int64Ptr(in.ExpectedCarry),
+				AverageDispersion: sqltypes.Int64Ptr(in.AverageDispersion),
 				Active:            active,
 				RetiredAt:         retiredAt,
 				DisplayOrder:      int64(order),
@@ -527,12 +521,4 @@ func labelOrPlaceholder(label string) string {
 
 func clubKey(clubType, label string) string {
 	return strings.ToLower(strings.TrimSpace(clubType)) + "\x00" + strings.ToLower(strings.TrimSpace(label))
-}
-
-func int64Ptr(v *int) *int64 {
-	if v == nil {
-		return nil
-	}
-	n := int64(*v)
-	return &n
 }

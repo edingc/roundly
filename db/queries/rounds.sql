@@ -79,9 +79,6 @@ ON CONFLICT(round_id, hole_number) DO UPDATE SET
     penalties = excluded.penalties,
     penalty_type = excluded.penalty_type;
 
--- name: DeleteRoundHole :exec
-DELETE FROM round_holes WHERE round_id = ? AND hole_number = ?;
-
 -- Guards DELETE /clubs/{id}. A club that has been played has to keep its row,
 -- or the rounds played with it lose the only record of what was in hand.
 -- name: CountRoundHolesByClub :one

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Club, ClubPayload } from '../types'
+import { describeFormError } from '../lib/api'
 import { useDistanceUnit } from '../lib/auth'
 import { hasFullSpecs } from '../lib/bag'
 import {
@@ -183,9 +184,9 @@ export function ClubDialog({
     try {
       await onSubmit(clubFormToPayload(values, unit))
     } catch (error) {
-      const apiError = error as { fields?: Record<string, string>; message?: string }
-      if (apiError.fields && Object.keys(apiError.fields).length > 0) setErrors(apiError.fields)
-      else setFormError(apiError.message ?? 'Could not save the club.')
+      const { fields, message } = describeFormError(error, 'Could not save the club.')
+      setErrors(fields)
+      setFormError(message)
       setSaving(false)
     }
   }

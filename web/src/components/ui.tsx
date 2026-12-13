@@ -487,15 +487,6 @@ export function TeeChip({
   )
 }
 
-// export function FlagIcon({ className }: { className?: string }) {
-//   return (
-//     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-//       <path strokeLinecap="round" strokeLinejoin="round" d="M5 21V4m0 0l10 3-10 3" />
-//       <path strokeLinecap="round" strokeLinejoin="round" d="M5 10l10 3 4-3-4-3" opacity="0.5" />
-//     </svg>
-//   )
-// }
-
 export function FlagIcon({ className }: { className?: string }) {
   return (
     <svg

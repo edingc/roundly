@@ -191,7 +191,7 @@ func (h *Handler) signUp(w http.ResponseWriter, r *http.Request) {
 	// Counted before validation rather than after. A script probing which
 	// addresses are already registered never needs to send a valid password,
 	// and charging only well-formed attempts would leave that free.
-	if err := h.signups.attempt(clientIP(r)); err != nil {
+	if err := h.signups.attempt(httpx.ClientIP(r)); err != nil {
 		httpx.Error(w, r, err)
 		return
 	}
@@ -243,7 +243,7 @@ func (h *Handler) logIn(w http.ResponseWriter, r *http.Request) {
 	// Keyed on the normalised address so that casing and dots cannot be used to
 	// get a fresh bucket per attempt.
 	account := httpx.NormalizeEmail(req.Email)
-	ip := clientIP(r)
+	ip := httpx.ClientIP(r)
 	if err := h.attempts.check(account, ip); err != nil {
 		httpx.Error(w, r, err)
 		return
@@ -299,7 +299,7 @@ func (h *Handler) twoFactorVerify(w http.ResponseWriter, r *http.Request) {
 	// endpoint answer questions about which challenges exist. The challenge's
 	// own five-attempt cap is the tighter limit; this is what stops somebody
 	// working through challenges rather than through codes.
-	ip := clientIP(r)
+	ip := httpx.ClientIP(r)
 	if err := h.attempts.check("", ip); err != nil {
 		httpx.Error(w, r, err)
 		return
@@ -403,7 +403,7 @@ func (h *Handler) twoFactorRecovery(w http.ResponseWriter, r *http.Request) {
 	// Throttled on the same counters as the code path: a recovery code is
 	// lower entropy than a session token and higher value than a mailed code,
 	// so it is the last place to leave unmetered.
-	ip := clientIP(r)
+	ip := httpx.ClientIP(r)
 	if err := h.attempts.check("", ip); err != nil {
 		httpx.Error(w, r, err)
 		return
@@ -654,10 +654,11 @@ func (h *Handler) googleStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.setCookie(w, stateCookie, state)
-	h.setCookie(w, verifierCookie, verifier)
-	h.setCookie(w, modeCookie, mode)
-	h.setCookie(w, returnCookie, h.safeReturnPath(r.URL.Query().Get("return_to")))
+	ttl := int(oauthCookieTTL.Seconds())
+	h.setCookie(w, stateCookie, state, ttl)
+	h.setCookie(w, verifierCookie, verifier, ttl)
+	h.setCookie(w, modeCookie, mode, ttl)
+	h.setCookie(w, returnCookie, h.safeReturnPath(r.URL.Query().Get("return_to")), ttl)
 
 	// The frontend opens this in the same tab, so a redirect is what it wants.
 	// A JSON body is returned when the caller asks for one, which is how the
@@ -756,12 +757,12 @@ func (h *Handler) googleExchange(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, session)
 }
 
-func (h *Handler) setCookie(w http.ResponseWriter, name, value string) {
+func (h *Handler) setCookie(w http.ResponseWriter, name, value string, maxAge int) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     name,
 		Value:    value,
 		Path:     "/",
-		MaxAge:   int(oauthCookieTTL.Seconds()),
+		MaxAge:   maxAge,
 		HttpOnly: true,
 		Secure:   h.secure,
 		// Lax, not Strict: the cookie has to survive Google's cross-site
@@ -780,15 +781,7 @@ func (h *Handler) readCookie(r *http.Request, name string) string {
 
 func (h *Handler) clearOAuthCookies(w http.ResponseWriter) {
 	for _, name := range []string{stateCookie, verifierCookie, modeCookie, returnCookie} {
-		http.SetCookie(w, &http.Cookie{
-			Name:     name,
-			Value:    "",
-			Path:     "/",
-			MaxAge:   -1,
-			HttpOnly: true,
-			Secure:   h.secure,
-			SameSite: http.SameSiteLaxMode,
-		})
+		h.setCookie(w, name, "", -1)
 	}
 }
 

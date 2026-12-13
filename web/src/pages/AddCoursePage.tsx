@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ApiError, api } from '../lib/api'
-import { formatPhone } from '../lib/phone'
+import { api, describeFormError } from '../lib/api'
 import type { CourseDetail } from '../types'
 import {
   TeeFields,
@@ -15,6 +14,11 @@ import {
   emptyLocationForm,
   locationFormToPayload,
 } from '../components/LocationFields'
+import {
+  CourseDetailsFields,
+  courseDetailsFormToPayload,
+  emptyCourseDetailsForm,
+} from '../components/CourseDetailsFields'
 import {
   Alert,
   ChevronLeftIcon,
@@ -39,12 +43,8 @@ export default function AddCoursePage() {
 
   const [step, setStep] = useState<Step>(1)
   const [name, setName] = useState('')
+  const [details, setDetails] = useState(emptyCourseDetailsForm())
   const [location, setLocation] = useState(emptyLocationForm())
-  const [phone, setPhone] = useState('')
-  const [website, setWebsite] = useState('')
-  const [notes, setNotes] = useState('')
-  const [facilityType, setFacilityType] = useState('')
-  const [pinned, setPinned] = useState(false)
   const [holeCount, setHoleCount] = useState<9 | 18>(18)
   const [tees, setTees] = useState<TeeFormValues[]>([emptyTeeForm()])
 
@@ -77,12 +77,8 @@ export default function AddCoursePage() {
     try {
       const detail = await api.createCourse({
         name,
+        ...courseDetailsFormToPayload(details),
         ...locationFormToPayload(location),
-        phone: phone.trim() === '' ? null : formatPhone(phone),
-        website: website.trim() === '' ? null : website,
-        notes: notes.trim() === '' ? null : notes,
-        facility_type: facilityType === '' ? null : facilityType,
-        pinned,
         hole_count: holeCount,
         tees: tees
           .filter((tee) => tee.name.trim() !== '')
@@ -91,14 +87,14 @@ export default function AddCoursePage() {
       setCreated(detail)
       setStep(3)
     } catch (error) {
-      if (error instanceof ApiError && error.isValidation) {
-        setErrors(error.fields)
+      const { fields, message } = describeFormError(error, 'Could not create the course.')
+      setErrors(fields)
+      setFormError(message)
+      if (message === null) {
         // Field paths come back as "tees.0.name"; anything on a tee belongs to
         // step 2, so send the user back there to fix it.
-        const hasTeeError = Object.keys(error.fields).some((key) => key.startsWith('tees.'))
+        const hasTeeError = Object.keys(fields).some((key) => key.startsWith('tees.'))
         setStep(hasTeeError ? 2 : 1)
-      } else {
-        setFormError(error instanceof ApiError ? error.message : 'Could not create the course.')
       }
     } finally {
       setCreating(false)
@@ -187,65 +183,12 @@ export default function AddCoursePage() {
             onChange={setLocation}
             idPrefix="add-course"
           />
-          <Field
-            label="Phone number"
-            type="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            error={errors.phone}
-            maxLength={30}
-            placeholder="Optional"
+          <CourseDetailsFields
+            values={details}
+            errors={errors}
+            onChange={setDetails}
+            idPrefix="add-course"
           />
-          <Field
-            label="Website"
-            type="url"
-            value={website}
-            onChange={(e) => setWebsite(e.target.value)}
-            error={errors.website}
-            maxLength={2048}
-            placeholder="Optional"
-          />
-          <div>
-            <label htmlFor="add-facility-type" className="label">
-              Facility type
-            </label>
-            <select
-              id="add-facility-type"
-              value={facilityType}
-              onChange={(e) => setFacilityType(e.target.value)}
-              className="input"
-            >
-              <option value="">—</option>
-              <option value="public">Public</option>
-              <option value="private">Private</option>
-              <option value="military">Military</option>
-              <option value="resort">Resort</option>
-            </select>
-            {errors.facility_type && (
-              <p className="field-error">{errors.facility_type}</p>
-            )}
-          </div>
-          <div>
-            <label className="label">Notes</label>
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="input"
-              rows={3}
-              maxLength={2000}
-              placeholder="Optional"
-            />
-            {errors.notes && <p className="field-error">{errors.notes}</p>}
-          </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={pinned}
-              onChange={(e) => setPinned(e.target.checked)}
-              className="rounded border-slate-300 text-brand-600 focus:ring-accent-500 dark:border-slate-600 dark:bg-slate-800"
-            />
-            Pin this course
-          </label>
           <fieldset>
             <legend className="label">Holes</legend>
             <div className="flex gap-2">

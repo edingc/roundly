@@ -228,6 +228,52 @@ func TestDeleteAccountWithoutPasswordNeedsARecentSession(t *testing.T) {
 	}
 }
 
+func TestChangeEmailRequiresTheCorrectPassword(t *testing.T) {
+	svc, db := newTestService(t)
+	ctx := context.Background()
+	userID := createUser(t, db, "careful@example.test")
+
+	for name, password := range map[string]string{
+		"empty": "",
+		"blank": "   ",
+		"wrong": "not-the-password",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := svc.ChangeEmail(ctx, userID, "new-address@example.test", password, time.Now())
+			if status := statusOf(t, err); status != 422 {
+				t.Errorf("status = %d, want 422", status)
+			}
+			if n := countRows(t, db, "users", "id = ? AND email = ?", userID, "careful@example.test"); n != 1 {
+				t.Error("the email changed despite the refusal")
+			}
+		})
+	}
+}
+
+// A Google-only account has no password to demand, so it has to have proved
+// itself recently instead.
+func TestChangeEmailWithoutPasswordNeedsARecentSession(t *testing.T) {
+	svc, db := newTestService(t)
+	ctx := context.Background()
+	userID := createOAuthUser(t, db, "google@example.test")
+
+	stale := time.Now().Add(-reauthWindow - time.Minute)
+	_, err := svc.ChangeEmail(ctx, userID, "new-address@example.test", "", stale)
+	if status := statusOf(t, err); status != 403 {
+		t.Errorf("status = %d, want 403", status)
+	}
+	if n := countRows(t, db, "users", "id = ? AND email = ?", userID, "google@example.test"); n != 1 {
+		t.Fatal("a stale session changed the email")
+	}
+
+	if _, err := svc.ChangeEmail(ctx, userID, "new-address@example.test", "", time.Now()); err != nil {
+		t.Fatalf("a fresh session was refused: %v", err)
+	}
+	if n := countRows(t, db, "users", "id = ? AND email = ?", userID, "new-address@example.test"); n != 1 {
+		t.Error("the email did not change with a valid session")
+	}
+}
+
 // The address becomes available again, which is what "deleted" has to mean for
 // someone who wants to start over.
 func TestDeletedEmailCanBeReused(t *testing.T) {

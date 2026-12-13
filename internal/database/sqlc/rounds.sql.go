@@ -101,20 +101,6 @@ func (q *Queries) DeleteRound(ctx context.Context, arg DeleteRoundParams) error 
 	return err
 }
 
-const deleteRoundHole = `-- name: DeleteRoundHole :exec
-DELETE FROM round_holes WHERE round_id = ? AND hole_number = ?
-`
-
-type DeleteRoundHoleParams struct {
-	RoundID    string
-	HoleNumber int64
-}
-
-func (q *Queries) DeleteRoundHole(ctx context.Context, arg DeleteRoundHoleParams) error {
-	_, err := q.db.ExecContext(ctx, deleteRoundHole, arg.RoundID, arg.HoleNumber)
-	return err
-}
-
 const getRound = `-- name: GetRound :one
 SELECT id, user_id, course_id, course_name, tee_id, tee_name, tee_color, course_rating, slope_rating, played_on, started_at, completed_at, status, entry_mode, holes_intended, nine, notes, created_at, updated_at FROM rounds WHERE id = ? AND user_id = ?
 `

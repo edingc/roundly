@@ -15,10 +15,6 @@ export type DistanceUnit = 'yards' | 'meters'
 /** Exact by definition: one international yard is 0.9144 metres. */
 const METERS_PER_YARD = 0.9144
 
-export function isDistanceUnit(value: string): value is DistanceUnit {
-  return value === 'yards' || value === 'meters'
-}
-
 /** Converts a stored yard value into the unit the user reads, to a whole number. */
 export function fromYards(yards: number, unit: DistanceUnit): number {
   if (unit === 'yards') return Math.round(yards)

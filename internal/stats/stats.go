@@ -21,6 +21,7 @@ import (
 	"github.com/edingc/roundly/internal/database/sqlc"
 	"github.com/edingc/roundly/internal/httpx"
 	"github.com/edingc/roundly/internal/round"
+	"github.com/edingc/roundly/internal/sqltypes"
 )
 
 // Windows the overview offers. Anything else is rejected rather than clamped,
@@ -259,7 +260,7 @@ func (s *Service) Overview(ctx context.Context, userID string, window int) (*Ove
 		}
 
 		// The round owns this calculation; aggregation only reads it.
-		diff := round.DifferentialFor(r.CourseRating, int64PtrToIntPtr(r.SlopeRating), summary, int(r.HolesIntended))
+		diff := round.DifferentialFor(r.CourseRating, sqltypes.IntPtr(r.SlopeRating), summary, int(r.HolesIntended))
 
 		out.Series = append(out.Series, Point{
 			RoundID:      r.ID,
@@ -310,7 +311,7 @@ func differentialRecord(counted []sqlc.Round, holesByRound map[string][]round.Ho
 			break
 		}
 		summary := round.Summarize(holesByRound[r.ID])
-		diff := round.DifferentialFor(r.CourseRating, int64PtrToIntPtr(r.SlopeRating), summary, int(r.HolesIntended))
+		diff := round.DifferentialFor(r.CourseRating, sqltypes.IntPtr(r.SlopeRating), summary, int(r.HolesIntended))
 		if diff != nil {
 			differentials = append(differentials, *diff)
 		}
@@ -386,14 +387,6 @@ func handicapUsing(n int) (using int, adjustment float64, ok bool) {
 	default:
 		return 8, 0, true
 	}
-}
-
-func int64PtrToIntPtr(v *int64) *int {
-	if v == nil {
-		return nil
-	}
-	converted := int(*v)
-	return &converted
 }
 
 func mean(values []float64) float64 {

@@ -114,8 +114,8 @@ func (h *Handler) Register(r chi.Router) {
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	limit := httpx.QueryInt(r, "limit", 25, 1, 100)
-	offset := httpx.QueryInt(r, "offset", 0, 0, 1_000_000)
+	limit := httpx.QueryInt(r, "limit", httpx.DefaultPageSize, 1, httpx.MaxPageSize)
+	offset := httpx.QueryInt(r, "offset", 0, 0, httpx.MaxPageOffset)
 	search := r.URL.Query().Get("q")
 
 	page, err := h.service.List(ctx, auth.MustUserID(ctx), search, limit, offset)

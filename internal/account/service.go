@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"strings"
 	"time"
 
@@ -92,25 +91,8 @@ func (s *Service) ChangeEmail(ctx context.Context, userID, email, currentPasswor
 		return s.auth.IssueSessionFor(ctx, userID)
 	}
 
-	hasPassword := row.PasswordHash != nil && *row.PasswordHash != ""
-	if hasPassword {
-		if strings.TrimSpace(currentPassword) == "" {
-			return nil, httpx.ValidationError(map[string]string{
-				"current_password": "Enter your current password.",
-			})
-		}
-		if err := auth.VerifyPassword(currentPassword, *row.PasswordHash); err != nil {
-			return nil, httpx.ValidationError(map[string]string{
-				"current_password": "That password is incorrect.",
-			})
-		}
-	} else if time.Since(issuedAt) > reauthWindow {
-		// No password to demand, so demand a recently proven session instead.
-		return nil, &httpx.APIError{
-			Status:  403,
-			Code:    "reauthentication_required",
-			Message: "Sign in again before changing your email address.",
-		}
+	if err := requireReauth(row, currentPassword, issuedAt, "changing your email address"); err != nil {
+		return nil, err
 	}
 
 	if existing, err := s.db.Queries.GetUserByEmail(ctx, email); err == nil && existing.ID != userID {
@@ -193,24 +175,8 @@ func (s *Service) DeleteAccount(ctx context.Context, userID, currentPassword str
 		return httpx.Internal(fmt.Errorf("load user: %w", err))
 	}
 
-	hasPassword := row.PasswordHash != nil && *row.PasswordHash != ""
-	if hasPassword {
-		if strings.TrimSpace(currentPassword) == "" {
-			return httpx.ValidationError(map[string]string{
-				"current_password": "Enter your current password.",
-			})
-		}
-		if err := auth.VerifyPassword(currentPassword, *row.PasswordHash); err != nil {
-			return httpx.ValidationError(map[string]string{
-				"current_password": "That password is incorrect.",
-			})
-		}
-	} else if time.Since(issuedAt) > reauthWindow {
-		return &httpx.APIError{
-			Status:  http.StatusForbidden,
-			Code:    "reauthentication_required",
-			Message: "Sign in again before deleting your account.",
-		}
+	if err := requireReauth(row, currentPassword, issuedAt, "deleting your account"); err != nil {
+		return err
 	}
 
 	if err := s.db.Queries.DeleteUser(ctx, userID); err != nil {
@@ -218,5 +184,33 @@ func (s *Service) DeleteAccount(ctx context.Context, userID, currentPassword str
 	}
 
 	slog.Info("account deleted", "user_id", userID)
+	return nil
+}
+
+// requireReauth proves the caller is still who they say they are, before an
+// irreversible or account-moving action. An account with a password must type
+// it; a password-less (Google-only) account has nothing to type, so it must
+// instead have signed in within reauthWindow — otherwise there would be no
+// second factor at all. action completes the sentence "Sign in again before
+// ___." in the message shown for the password-less case.
+func requireReauth(row sqlc.User, currentPassword string, issuedAt time.Time, action string) error {
+	hasPassword := row.PasswordHash != nil && *row.PasswordHash != ""
+	if !hasPassword {
+		if time.Since(issuedAt) > reauthWindow {
+			return httpx.ReauthenticationRequired(fmt.Sprintf("Sign in again before %s.", action))
+		}
+		return nil
+	}
+
+	if strings.TrimSpace(currentPassword) == "" {
+		return httpx.ValidationError(map[string]string{
+			"current_password": "Enter your current password.",
+		})
+	}
+	if err := auth.VerifyPassword(currentPassword, *row.PasswordHash); err != nil {
+		return httpx.ValidationError(map[string]string{
+			"current_password": "That password is incorrect.",
+		})
+	}
 	return nil
 }

@@ -53,13 +53,6 @@ export function beatsBogeyGolf(round: Round): boolean {
   return holes > 0 && round.summary.to_par < holes
 }
 
-/** Average putts per completed hole, to one decimal. */
-export function formatPuttsPerHole(round: Round): string {
-  const holes = round.summary.holes_completed
-  if (holes === 0) return '—'
-  return (round.summary.putts / holes).toFixed(1)
-}
-
 /**
  * The label for "found the target", which depends on the hole.
  *
@@ -121,13 +114,6 @@ export const PENALTY_LABELS: Record<PenaltyType, string> = {
 
 export const PENALTY_TYPES: PenaltyType[] = ['ob_lost', 'penalty_area', 'unplayable', 'other']
 
-/** Which holes a round covers. A back nine keeps 10-18. */
-export function holeNumbersFor(holes: number, nine: Nine | null | ''): number[] {
-  const start = holes === 9 && nine === 'back' ? 10 : 1
-  const count = holes === 9 ? 9 : 18
-  return Array.from({ length: count }, (_, i) => start + i)
-}
-
 /**
  * Names a round: the course, and the half of it when only half was played.
  *
@@ -163,20 +149,6 @@ export function toHolePayload(hole: RoundHole): RoundHolePayload {
     penalties: hole.penalties,
     penalty_type: hole.penalty_type,
   }
-}
-
-/** True when a hole holds nothing worth saving. Mirrors isBlank in Go. */
-export function isHoleBlank(hole: RoundHole): boolean {
-  return (
-    hole.strokes === null &&
-    hole.putts === null &&
-    hole.tee_club_id === null &&
-    hole.tee_accuracy === null &&
-    hole.first_putt_feet === null &&
-    !hole.fairway_bunker &&
-    !hole.greenside_bunker &&
-    hole.penalties === 0
-  )
 }
 
 /** A round's date, rendered for a list. */

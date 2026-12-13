@@ -17,7 +17,6 @@ type Querier interface {
 	// both come away having spent it.
 	ConsumeRecoveryCode(ctx context.Context, arg ConsumeRecoveryCodeParams) error
 	CountActiveAPIKeys(ctx context.Context, userID string) (int64, error)
-	CountActiveClubs(ctx context.Context, userID string) (int64, error)
 	CountCourses(ctx context.Context) (int64, error)
 	// Guards against a second request for a course that already has one waiting.
 	CountPendingRemovalRequestsForCourse(ctx context.Context, courseID *string) (int64, error)
@@ -59,7 +58,6 @@ type Querier interface {
 	// is partly old and partly new is one nobody can reason about.
 	DeleteRecoveryCodes(ctx context.Context, userID string) error
 	DeleteRound(ctx context.Context, arg DeleteRoundParams) error
-	DeleteRoundHole(ctx context.Context, arg DeleteRoundHoleParams) error
 	DeleteTee(ctx context.Context, id string) error
 	DeleteTrustedDevice(ctx context.Context, arg DeleteTrustedDeviceParams) error
 	// Deleting a user relies entirely on the schema: clubs, API keys, OAuth links,
@@ -87,7 +85,6 @@ type Querier interface {
 	GetEmailChallengeByCodeHash(ctx context.Context, arg GetEmailChallengeByCodeHashParams) (EmailChallenge, error)
 	GetHole(ctx context.Context, id string) (Hole, error)
 	GetHoleByNumber(ctx context.Context, arg GetHoleByNumberParams) (Hole, error)
-	GetHoleTeeDetail(ctx context.Context, arg GetHoleTeeDetailParams) (HoleTeeDetail, error)
 	GetOAuthAccountByProviderSubject(ctx context.Context, arg GetOAuthAccountByProviderSubjectParams) (OauthAccount, error)
 	GetRefreshTokenByHash(ctx context.Context, tokenHash string) (RefreshToken, error)
 	// Scoped by user on every read. Another player's round id returns no rows,

@@ -13,7 +13,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { ApiError, api } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import { formatShortDate } from '../lib/dates'
+import { formatDateOrDash } from '../lib/dates'
 import type { RemovalRequest } from '../types'
 import { Alert, ConfirmDialog, EmptyState, PageSpinner, Spinner } from '../components/ui'
 
@@ -93,7 +93,7 @@ export default function AdminPage() {
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Asked by {request.requested_by_name ?? 'a deleted account'} on{' '}
-                  {formatDate(request.created_at)}
+                  {formatDateOrDash(request.created_at)}
                 </p>
               </div>
 
@@ -145,10 +145,4 @@ export default function AdminPage() {
       )}
     </div>
   )
-}
-
-function formatDate(iso: string): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return '—'
-  return formatShortDate(date)
 }

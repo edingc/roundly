@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ApiError, api } from '../lib/api'
+import { ApiError, api, describeFormError } from '../lib/api'
 import { useDistanceUnit } from '../lib/auth'
 import { fromYards, unitSuffix, type DistanceUnit } from '../lib/units'
 import { formatPhone, phoneHref } from '../lib/phone'
@@ -15,6 +15,12 @@ import {
   locationFormToPayload,
   locationToForm,
 } from '../components/LocationFields'
+import {
+  CourseDetailsFields,
+  courseDetailsFormToPayload,
+  courseDetailsToForm,
+  emptyCourseDetailsForm,
+} from '../components/CourseDetailsFields'
 import {
   Alert,
   ChevronLeftIcon,
@@ -108,11 +114,7 @@ export default function CourseDetailPage() {
   const [editingDetails, setEditingDetails] = useState(false)
   const [name, setName] = useState('')
   const [location, setLocation] = useState(emptyLocationForm())
-  const [phone, setPhone] = useState('')
-  const [website, setWebsite] = useState('')
-  const [notes, setNotes] = useState('')
-  const [facilityType, setFacilityType] = useState('')
-  const [pinned, setPinned] = useState(false)
+  const [details, setDetails] = useState(emptyCourseDetailsForm())
   const [savingDetails, setSavingDetails] = useState(false)
   const [detailErrors, setDetailErrors] = useState<Record<string, string>>({})
 
@@ -134,11 +136,7 @@ export default function CourseDetailPage() {
       setCourse(detail)
       setName(detail.name)
       setLocation(locationToForm(detail))
-      setPhone(detail.phone ?? '')
-      setWebsite(detail.website ?? '')
-      setNotes(detail.notes ?? '')
-      setFacilityType(detail.facility_type ?? '')
-      setPinned(detail.pinned)
+      setDetails(courseDetailsToForm(detail))
       setError(null)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not load this course.')
@@ -160,17 +158,14 @@ export default function CourseDetailPage() {
       const updated = await api.updateCourse(courseId, {
         name,
         ...locationFormToPayload(location),
-        phone: phone.trim() === '' ? null : formatPhone(phone),
-        website: website.trim() === '' ? null : website,
-        notes: notes.trim() === '' ? null : notes,
-        facility_type: facilityType === '' ? null : facilityType,
-        pinned,
+        ...courseDetailsFormToPayload(details),
       })
       setCourse(updated)
       setEditingDetails(false)
     } catch (err) {
-      if (err instanceof ApiError && err.isValidation) setDetailErrors(err.fields)
-      else setError(err instanceof ApiError ? err.message : 'Could not save the course.')
+      const { fields, message } = describeFormError(err, 'Could not save the course.')
+      setDetailErrors(fields)
+      if (message !== null) setError(message)
     } finally {
       setSavingDetails(false)
     }
@@ -282,65 +277,12 @@ export default function CourseDetailPage() {
             onChange={setLocation}
             idPrefix="edit-course"
           />
-          <Field
-            label="Phone number"
-            type="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            error={detailErrors.phone}
-            maxLength={30}
-            placeholder="Optional"
+          <CourseDetailsFields
+            values={details}
+            errors={detailErrors}
+            onChange={setDetails}
+            idPrefix="edit-course"
           />
-          <Field
-            label="Website"
-            type="url"
-            value={website}
-            onChange={(e) => setWebsite(e.target.value)}
-            error={detailErrors.website}
-            maxLength={2048}
-            placeholder="Optional"
-          />
-          <div>
-            <label htmlFor="edit-facility-type" className="label">
-              Facility type
-            </label>
-            <select
-              id="edit-facility-type"
-              value={facilityType}
-              onChange={(e) => setFacilityType(e.target.value)}
-              className="input"
-            >
-              <option value="">—</option>
-              <option value="public">Public</option>
-              <option value="private">Private</option>
-              <option value="military">Military</option>
-              <option value="resort">Resort</option>
-            </select>
-            {detailErrors.facility_type && (
-              <p className="field-error">{detailErrors.facility_type}</p>
-            )}
-          </div>
-          <div>
-            <label className="label">Notes</label>
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="input"
-              rows={3}
-              maxLength={2000}
-              placeholder="Optional"
-            />
-            {detailErrors.notes && <p className="field-error">{detailErrors.notes}</p>}
-          </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={pinned}
-              onChange={(e) => setPinned(e.target.checked)}
-              className="rounded border-slate-300 text-brand-600 focus:ring-accent-500 dark:border-slate-600 dark:bg-slate-800"
-            />
-            Pin this course
-          </label>
           <div className="flex gap-2">
             <button
               type="button"
@@ -349,11 +291,7 @@ export default function CourseDetailPage() {
                 setEditingDetails(false)
                 setName(course.name)
                 setLocation(locationToForm(course))
-                setPhone(course.phone ?? '')
-                setWebsite(course.website ?? '')
-                setNotes(course.notes ?? '')
-                setFacilityType(course.facility_type ?? '')
-                setPinned(course.pinned)
+                setDetails(courseDetailsToForm(course))
                 setDetailErrors({})
               }}
             >

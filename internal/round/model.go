@@ -13,6 +13,7 @@ package round
 import (
 	"github.com/edingc/roundly/internal/auth"
 	"github.com/edingc/roundly/internal/database/sqlc"
+	"github.com/edingc/roundly/internal/sqltypes"
 )
 
 // Statuses a round can be in.
@@ -169,7 +170,7 @@ func toRound(row sqlc.Round) Round {
 		TeeName:       row.TeeName,
 		TeeColor:      row.TeeColor,
 		CourseRating:  row.CourseRating,
-		SlopeRating:   int64PtrToIntPtr(row.SlopeRating),
+		SlopeRating:   sqltypes.IntPtr(row.SlopeRating),
 		PlayedOn:      row.PlayedOn,
 		StartedAt:     row.StartedAt,
 		CompletedAt:   row.CompletedAt,
@@ -193,40 +194,17 @@ func HoleFromRow(row sqlc.RoundHole) Hole { return toHole(row) }
 func toHole(row sqlc.RoundHole) Hole {
 	return Hole{
 		HoleNumber:      int(row.HoleNumber),
-		Par:             int64PtrToIntPtr(row.Par),
-		Yardage:         int64PtrToIntPtr(row.Yardage),
-		StrokeIndex:     int64PtrToIntPtr(row.StrokeIndex),
-		Strokes:         int64PtrToIntPtr(row.Strokes),
-		Putts:           int64PtrToIntPtr(row.Putts),
+		Par:             sqltypes.IntPtr(row.Par),
+		Yardage:         sqltypes.IntPtr(row.Yardage),
+		StrokeIndex:     sqltypes.IntPtr(row.StrokeIndex),
+		Strokes:         sqltypes.IntPtr(row.Strokes),
+		Putts:           sqltypes.IntPtr(row.Putts),
 		TeeClubID:       row.TeeClubID,
 		TeeAccuracy:     row.TeeAccuracy,
-		FirstPuttFeet:   int64PtrToIntPtr(row.FirstPuttFeet),
+		FirstPuttFeet:   sqltypes.IntPtr(row.FirstPuttFeet),
 		FairwayBunker:   row.FairwayBunker != 0,
 		GreensideBunker: row.GreensideBunker != 0,
 		Penalties:       int(row.Penalties),
 		PenaltyType:     row.PenaltyType,
 	}
-}
-
-func int64PtrToIntPtr(v *int64) *int {
-	if v == nil {
-		return nil
-	}
-	converted := int(*v)
-	return &converted
-}
-
-func intPtrToInt64Ptr(v *int) *int64 {
-	if v == nil {
-		return nil
-	}
-	converted := int64(*v)
-	return &converted
-}
-
-func boolToInt64(b bool) int64 {
-	if b {
-		return 1
-	}
-	return 0
 }

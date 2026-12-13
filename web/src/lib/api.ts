@@ -91,6 +91,31 @@ export class ApiError extends Error {
 }
 
 /**
+ * Splits a submit failure into the per-field messages the server sent (if
+ * any) and a single fallback message otherwise.
+ *
+ * Every form on this app classifies an error the same way: a validation
+ * failure attaches messages to inputs and shows no separate banner; anything
+ * else shows one message and touches no field. This is the one place that
+ * decides which, so a caller never has to duck-type an error or guess
+ * "validation" from whether `fields` happens to be present — see
+ * ApiError.isValidation for why that guess used to be wrong.
+ *
+ * `message` is null exactly when `fields` is the thing to show instead of a
+ * banner.
+ */
+export function describeFormError(
+  err: unknown,
+  fallbackMessage: string,
+): { fields: Record<string, string>; message: string | null } {
+  if (err instanceof ApiError) {
+    if (err.isValidation) return { fields: err.fields, message: null }
+    return { fields: {}, message: err.message }
+  }
+  return { fields: {}, message: fallbackMessage }
+}
+
+/**
  * Token state lives in this module rather than in React state.
  *
  * The access token is deliberately kept in memory only: anything in

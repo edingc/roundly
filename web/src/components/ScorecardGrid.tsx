@@ -29,6 +29,113 @@ function isHalfFilled(draft: CellDraft): boolean {
   return (draft.par.trim() !== '') !== (draft.yardage.trim() !== '')
 }
 
+// Ruled-grid cells, like a paper card: no floating input boxes, just a thin
+// border per cell (from the table's own border-collapse) and a background
+// tint for save status instead of a border color, so the grid lines stay
+// uniform. Static with respect to props and state, so it lives at module
+// scope rather than being rebuilt - or threaded down as a prop - on every
+// render.
+const cellInputClass =
+  'block w-full bg-transparent px-1 py-2 text-center text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-inset focus:ring-accent-500/60 disabled:cursor-not-allowed disabled:opacity-60'
+
+// `half` marks a cell with only par or only yardage typed in — the API needs
+// both, so it's just sitting there unsaved rather than erroring.
+function statusClass(status: CellStatus, half = false): string {
+  if (status === 'error') return 'bg-red-50 ring-2 ring-inset ring-red-400 dark:bg-red-950/50'
+  if (status === 'saved') return 'bg-brand-50 dark:bg-brand-950/40'
+  if (half) return 'bg-amber-50 ring-1 ring-inset ring-amber-400 dark:bg-amber-950/40 dark:ring-amber-600'
+  return ''
+}
+
+/**
+ * The par input, common to the vertical and horizontal layouts. Only the
+ * wrapping `<td>`'s classes differ between them (sticky columns, border
+ * placement, fixed vs. dynamic width), so that is the one thing callers still
+ * pass in rather than this baking in a layout it cannot know about.
+ */
+function ParCell({
+  tdClassName,
+  hole,
+  tee,
+  draft,
+  status,
+  editable,
+  onChange,
+  onBlur,
+}: {
+  tdClassName: string
+  hole: Hole
+  tee: Tee
+  draft: CellDraft
+  status: CellStatus
+  editable: boolean
+  onChange: (value: string) => void
+  onBlur: () => void
+}) {
+  const half = isHalfFilled(draft)
+  return (
+    <td className={tdClassName}>
+      <input
+        type="number"
+        inputMode="numeric"
+        min={3}
+        max={6}
+        value={draft.par}
+        disabled={!editable}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={onBlur}
+        className={cx(cellInputClass, statusClass(status, half))}
+        aria-label={`Par for hole ${hole.hole_number} from the ${tee.name} tee`}
+        title={half && draft.par.trim() === '' ? 'Add a par to save this hole.' : undefined}
+        placeholder="—"
+      />
+    </td>
+  )
+}
+
+/** The yardage input - ParCell's sibling. See ParCell for why only tdClassName varies by layout. */
+function YardageCell({
+  tdClassName,
+  hole,
+  tee,
+  draft,
+  status,
+  editable,
+  unit,
+  onChange,
+  onBlur,
+}: {
+  tdClassName: string
+  hole: Hole
+  tee: Tee
+  draft: CellDraft
+  status: CellStatus
+  editable: boolean
+  unit: DistanceUnit
+  onChange: (value: string) => void
+  onBlur: () => void
+}) {
+  const half = isHalfFilled(draft)
+  return (
+    <td className={tdClassName}>
+      <input
+        type="number"
+        inputMode="numeric"
+        min={boundFromYards(1, unit, 'min')}
+        max={boundFromYards(1000, unit, 'max')}
+        value={draft.yardage}
+        disabled={!editable}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={onBlur}
+        className={cx(cellInputClass, statusClass(status, half))}
+        aria-label={`Yardage for hole ${hole.hole_number} from the ${tee.name} tee`}
+        title={half && draft.yardage.trim() === '' ? 'Add a yardage to save this hole.' : undefined}
+        placeholder="—"
+      />
+    </td>
+  )
+}
+
 /**
  * Builds the editable draft state from the server's course detail.
  *
@@ -238,26 +345,10 @@ export function ScorecardGrid({
     )
   }
 
-  // Ruled-grid cells, like a paper card: no floating input boxes, just a thin
-  // border per cell (from the table's own border-collapse) and a background
-  // tint for save status instead of a border color, so the grid lines stay
-  // uniform.
-  const cellInputClass =
-    'block w-full bg-transparent px-1 py-2 text-center text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-inset focus:ring-accent-500/60 disabled:cursor-not-allowed disabled:opacity-60'
-
   const gridLine = 'border border-slate-200 dark:border-slate-800'
   // A heavier rule between one tee's columns and the next, echoing the ruled
   // sections of a real card.
   const teeGroupStart = 'border-l-2 border-l-slate-300 dark:border-l-slate-600'
-
-  // `half` marks a cell with only par or only yardage typed in — the API
-  // needs both, so it's just sitting there unsaved rather than erroring.
-  function statusClass(status: CellStatus, half = false) {
-    if (status === 'error') return 'bg-red-50 ring-2 ring-inset ring-red-400 dark:bg-red-950/50'
-    if (status === 'saved') return 'bg-brand-50 dark:bg-brand-950/40'
-    if (half) return 'bg-amber-50 ring-1 ring-inset ring-amber-400 dark:bg-amber-950/40 dark:ring-amber-600'
-    return ''
-  }
 
   function renderRows(subset: Hole[], label: string) {
     if (subset.length === 0) return null
@@ -292,43 +383,29 @@ export function ScorecardGrid({
               const key = cellKey(hole.id, tee.id)
               const draft = drafts[key] ?? { par: '', yardage: '' }
               const status = statuses[key] ?? 'idle'
-              const half = isHalfFilled(draft)
               return (
                 <Fragment key={tee.id}>
-                  <td className={cx(gridLine, teeGroupStart, 'w-11 p-0')}>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={3}
-                      max={6}
-                      value={draft.par}
-                      disabled={!editable}
-                      onChange={(e) => updateCell(hole.id, tee.id, { par: e.target.value })}
-                      onBlur={() => void saveCell(hole, tee)}
-                      className={cx(cellInputClass, statusClass(status, half))}
-                      aria-label={`Par for hole ${hole.hole_number} from the ${tee.name} tee`}
-                      title={half && draft.par.trim() === '' ? 'Add a par to save this hole.' : undefined}
-                      placeholder="—"
-                    />
-                  </td>
-                  <td className={cx(gridLine, 'w-14 p-0')}>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={boundFromYards(1, unit, 'min')}
-                      max={boundFromYards(1000, unit, 'max')}
-                      value={draft.yardage}
-                      disabled={!editable}
-                      onChange={(e) => updateCell(hole.id, tee.id, { yardage: e.target.value })}
-                      onBlur={() => void saveCell(hole, tee)}
-                      className={cx(cellInputClass, statusClass(status, half))}
-                      aria-label={`Yardage for hole ${hole.hole_number} from the ${tee.name} tee`}
-                      title={
-                        half && draft.yardage.trim() === '' ? 'Add a yardage to save this hole.' : undefined
-                      }
-                      placeholder="—"
-                    />
-                  </td>
+                  <ParCell
+                    tdClassName={cx(gridLine, teeGroupStart, 'w-11 p-0')}
+                    hole={hole}
+                    tee={tee}
+                    draft={draft}
+                    status={status}
+                    editable={editable}
+                    onChange={(value) => updateCell(hole.id, tee.id, { par: value })}
+                    onBlur={() => void saveCell(hole, tee)}
+                  />
+                  <YardageCell
+                    tdClassName={cx(gridLine, 'w-14 p-0')}
+                    hole={hole}
+                    tee={tee}
+                    draft={draft}
+                    status={status}
+                    editable={editable}
+                    unit={unit}
+                    onChange={(value) => updateCell(hole.id, tee.id, { yardage: value })}
+                    onBlur={() => void saveCell(hole, tee)}
+                  />
                 </Fragment>
               )
             })}
@@ -510,9 +587,7 @@ export function ScorecardGrid({
           statuses={statuses}
           editable={editable}
           gridLine={gridLine}
-          cellInputClass={cellInputClass}
           unit={unit}
-          statusClass={statusClass}
           totals={totals}
           updateCell={updateCell}
           saveCell={saveCell}
@@ -570,9 +645,7 @@ function HorizontalScorecard({
   statuses,
   editable,
   gridLine,
-  cellInputClass,
   unit,
-  statusClass,
   totals,
   updateCell,
   saveCell,
@@ -588,11 +661,7 @@ function HorizontalScorecard({
   statuses: Record<string, CellStatus>
   editable: boolean
   gridLine: string
-  cellInputClass: string
   unit: DistanceUnit
-  // `half` marks a cell whose row is partly filled in; the callers below pass
-  // it, and the implementation has always accepted it.
-  statusClass: (status: CellStatus, half?: boolean) => string
   totals: (tee: Tee, subset: Hole[]) => { par: number; yardage: number }
   updateCell: (holeId: string, teeId: string, patch: Partial<CellDraft>) => void
   saveCell: (hole: Hole, tee: Tee) => Promise<void>
@@ -742,27 +811,18 @@ function HorizontalScorecard({
                     const key = cellKey(hole.id, tee.id)
                     const draft = drafts[key] ?? { par: '', yardage: '' }
                     const status = statuses[key] ?? 'idle'
-                    const half = isHalfFilled(draft)
                     return (
-                      <td
+                      <ParCell
                         key={hole.id}
-                        className={cx(gridLine, teeGroupTop, columnWidth(col), 'p-0')}
-                      >
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min={3}
-                          max={6}
-                          value={draft.par}
-                          disabled={!editable}
-                          onChange={(e) => updateCell(hole.id, tee.id, { par: e.target.value })}
-                          onBlur={() => void saveCell(hole, tee)}
-                          className={cx(cellInputClass, statusClass(status, half))}
-                          aria-label={`Par for hole ${hole.hole_number} from the ${tee.name} tee`}
-                          title={half && draft.par.trim() === '' ? 'Add a par to save this hole.' : undefined}
-                          placeholder="—"
-                        />
-                      </td>
+                        tdClassName={cx(gridLine, teeGroupTop, columnWidth(col), 'p-0')}
+                        hole={hole}
+                        tee={tee}
+                        draft={draft}
+                        status={status}
+                        editable={editable}
+                        onChange={(value) => updateCell(hole.id, tee.id, { par: value })}
+                        onBlur={() => void saveCell(hole, tee)}
+                      />
                     )
                   }
                   return (
@@ -797,28 +857,19 @@ function HorizontalScorecard({
                     const key = cellKey(hole.id, tee.id)
                     const draft = drafts[key] ?? { par: '', yardage: '' }
                     const status = statuses[key] ?? 'idle'
-                    const half = isHalfFilled(draft)
                     return (
-                      <td key={hole.id} className={cx(gridLine, columnWidth(col), 'p-0')}>
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min={boundFromYards(1, unit, 'min')}
-                          max={boundFromYards(1000, unit, 'max')}
-                          value={draft.yardage}
-                          disabled={!editable}
-                          onChange={(e) =>
-                            updateCell(hole.id, tee.id, { yardage: e.target.value })
-                          }
-                          onBlur={() => void saveCell(hole, tee)}
-                          className={cx(cellInputClass, statusClass(status, half))}
-                          aria-label={`Yardage for hole ${hole.hole_number} from the ${tee.name} tee`}
-                          title={
-                            half && draft.yardage.trim() === '' ? 'Add a yardage to save this hole.' : undefined
-                          }
-                          placeholder="—"
-                        />
-                      </td>
+                      <YardageCell
+                        key={hole.id}
+                        tdClassName={cx(gridLine, columnWidth(col), 'p-0')}
+                        hole={hole}
+                        tee={tee}
+                        draft={draft}
+                        status={status}
+                        editable={editable}
+                        unit={unit}
+                        onChange={(value) => updateCell(hole.id, tee.id, { yardage: value })}
+                        onBlur={() => void saveCell(hole, tee)}
+                      />
                     )
                   }
                   return (

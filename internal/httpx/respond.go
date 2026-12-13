@@ -78,6 +78,12 @@ func Conflict(message string) *APIError {
 	return newAPIError(http.StatusConflict, "conflict", message)
 }
 
+// ReauthenticationRequired reports that a password-less session is too old to
+// authorize an irreversible action, and must prove itself again first.
+func ReauthenticationRequired(message string) *APIError {
+	return newAPIError(http.StatusForbidden, "reauthentication_required", message)
+}
+
 // TooManyRequests reports that a caller has exceeded its rate limit. Callers
 // are expected to set Retry-After alongside it, since the status alone does not
 // tell the client when to come back.
@@ -205,6 +211,18 @@ func DecodeLimit(w http.ResponseWriter, r *http.Request, dst any, maxBytes int64
 	}
 	return nil
 }
+
+// Pagination defaults shared by every paginated list endpoint, so a reader
+// comparing two domain packages sees the same names rather than having to
+// diff the same literals.
+const (
+	DefaultPageSize = 25
+	MaxPageSize     = 100
+	// MaxPageOffset is not a real limit on how many rows exist - it is a sanity
+	// bound on the query parameter, so a malformed or absurd ?offset= cannot ask
+	// SQLite to skip an unbounded number of rows.
+	MaxPageOffset = 1_000_000
+)
 
 // QueryInt reads an integer query parameter, clamped to [min, max].
 func QueryInt(r *http.Request, key string, def, min, max int) int {

@@ -9,8 +9,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, api } from '../lib/api'
+import { emptyBag } from '../lib/bag'
 import { describeRound, formatPlayedOn, toHolePayload } from '../lib/rounds'
-import type { Bag, Club, Round, RoundHolePayload } from '../types'
+import type { Club, Round, RoundHolePayload } from '../types'
 import { RoundScorecard } from '../components/RoundScorecard'
 import { RoundSummaryCard } from '../components/RoundSummaryCard'
 import {
@@ -39,14 +40,7 @@ export default function RoundDetailPage() {
     try {
       const [loaded, bag] = await Promise.all([
         api.getRound(roundID),
-        api.getBag().catch(() => ({
-            active: [],
-            benched: [],
-            retired: [],
-            active_count: 0,
-            club_limit: 0,
-            over_limit: false,
-          }) as Bag),
+        api.getBag().catch(() => emptyBag()),
       ])
       setRound(loaded)
       setRows(loaded.holes.map(toHolePayload))

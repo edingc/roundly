@@ -11,6 +11,7 @@ import (
 	"github.com/edingc/roundly/internal/database/sqlc"
 	"github.com/edingc/roundly/internal/httpx"
 	"github.com/edingc/roundly/internal/id"
+	"github.com/edingc/roundly/internal/sqltypes"
 	"github.com/edingc/roundly/internal/timex"
 )
 
@@ -124,14 +125,14 @@ func (s *Service) Create(ctx context.Context, userID string, in ClubInput) (*Clu
 		UserID:            userID,
 		ClubType:          in.Type,
 		Label:             strings.TrimSpace(in.Label),
-		Brand:             normalizeOptional(in.Brand),
-		Model:             normalizeOptional(in.Model),
+		Brand:             sqltypes.NormalizeOptional(in.Brand),
+		Model:             sqltypes.NormalizeOptional(in.Model),
 		Loft:              in.Loft,
-		Shaft:             normalizeOptional(in.Shaft),
-		Flex:              normalizeOptional(in.Flex),
-		Notes:             normalizeOptional(in.Notes),
-		ExpectedCarry:     intToInt64Ptr(in.ExpectedCarry),
-		AverageDispersion: intToInt64Ptr(in.AverageDispersion),
+		Shaft:             sqltypes.NormalizeOptional(in.Shaft),
+		Flex:              sqltypes.NormalizeOptional(in.Flex),
+		Notes:             sqltypes.NormalizeOptional(in.Notes),
+		ExpectedCarry:     sqltypes.Int64Ptr(in.ExpectedCarry),
+		AverageDispersion: sqltypes.Int64Ptr(in.AverageDispersion),
 		Active:            active,
 		RetiredAt:         retiredAt,
 		DisplayOrder:      int64(order),
@@ -168,14 +169,14 @@ func (s *Service) Update(ctx context.Context, userID, clubID string, in ClubInpu
 	err = s.db.Queries.UpdateClub(ctx, sqlc.UpdateClubParams{
 		ClubType:          in.Type,
 		Label:             strings.TrimSpace(in.Label),
-		Brand:             normalizeOptional(in.Brand),
-		Model:             normalizeOptional(in.Model),
+		Brand:             sqltypes.NormalizeOptional(in.Brand),
+		Model:             sqltypes.NormalizeOptional(in.Model),
 		Loft:              in.Loft,
-		Shaft:             normalizeOptional(in.Shaft),
-		Flex:              normalizeOptional(in.Flex),
-		Notes:             normalizeOptional(in.Notes),
-		ExpectedCarry:     intToInt64Ptr(in.ExpectedCarry),
-		AverageDispersion: intToInt64Ptr(in.AverageDispersion),
+		Shaft:             sqltypes.NormalizeOptional(in.Shaft),
+		Flex:              sqltypes.NormalizeOptional(in.Flex),
+		Notes:             sqltypes.NormalizeOptional(in.Notes),
+		ExpectedCarry:     sqltypes.Int64Ptr(in.ExpectedCarry),
+		AverageDispersion: sqltypes.Int64Ptr(in.AverageDispersion),
 		DisplayOrder:      int64(order),
 		UpdatedAt:         timex.Now(),
 		ID:                clubID,
@@ -290,15 +291,4 @@ func (s *Service) load(ctx context.Context, userID, clubID string) (sqlc.Club, e
 		return sqlc.Club{}, httpx.NotFound("That club is not in your bag.")
 	}
 	return row, nil
-}
-
-func normalizeOptional(value *string) *string {
-	if value == nil {
-		return nil
-	}
-	trimmed := strings.TrimSpace(*value)
-	if trimmed == "" {
-		return nil
-	}
-	return &trimmed
 }

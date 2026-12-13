@@ -384,6 +384,56 @@ func TestCompleteAndReopen(t *testing.T) {
 
 // A club that has been played keeps its row, so the rounds played with it stay
 // readable. The label resolves even once the club is retired.
+// List and ListByStatus resolve club labels in a batch rather than one query
+// per round; this pins that they still resolve correctly - including for a
+// retired club, which labelClubs deliberately still reads.
+func TestListResolvesClubLabels(t *testing.T) {
+	svc, courses, db := newTestService(t)
+	ctx := context.Background()
+	userID := createUser(t, db, "player@example.com")
+	c := createCourse(t, courses, userID)
+	r := startRound(t, svc, userID, c, 18, "")
+
+	clubID := id.New()
+	now := timex.Now()
+	if err := db.Queries.CreateClub(ctx, sqlc.CreateClubParams{
+		ID: clubID, UserID: userID, ClubType: "driver", Label: "Big Bertha",
+		Active: 1, CreatedAt: now, UpdatedAt: now,
+	}); err != nil {
+		t.Fatalf("create club: %v", err)
+	}
+
+	if _, err := svc.SaveHole(ctx, userID, r.ID, HoleInput{
+		HoleNumber: 1, Strokes: intp(4), Putts: intp(2), TeeClubID: &clubID,
+	}); err != nil {
+		t.Fatalf("save hole: %v", err)
+	}
+
+	page, err := svc.List(ctx, userID, 25, 0)
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if len(page.Items) != 1 {
+		t.Fatalf("items = %d, want 1", len(page.Items))
+	}
+	got := holesByNumber(&page.Items[0])[1]
+	if got.TeeClubLabel == nil || *got.TeeClubLabel != "Big Bertha" {
+		t.Errorf("list club label = %v, want it resolved for display", got.TeeClubLabel)
+	}
+
+	open, err := svc.ListByStatus(ctx, userID, StatusInProgress)
+	if err != nil {
+		t.Fatalf("list by status: %v", err)
+	}
+	if len(open) != 1 {
+		t.Fatalf("open = %d, want 1", len(open))
+	}
+	got = holesByNumber(&open[0])[1]
+	if got.TeeClubLabel == nil || *got.TeeClubLabel != "Big Bertha" {
+		t.Errorf("list by status club label = %v, want it resolved for display", got.TeeClubLabel)
+	}
+}
+
 func TestClubPlayedAndLabelled(t *testing.T) {
 	svc, courses, db := newTestService(t)
 	ctx := context.Background()

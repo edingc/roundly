@@ -13,6 +13,7 @@ import (
 	"github.com/edingc/roundly/internal/geocode"
 	"github.com/edingc/roundly/internal/httpx"
 	"github.com/edingc/roundly/internal/id"
+	"github.com/edingc/roundly/internal/sqltypes"
 	"github.com/edingc/roundly/internal/timex"
 )
 
@@ -281,10 +282,10 @@ func (s *Service) Create(ctx context.Context, creatorID string, in CreateCourseI
 			Region:       loc.Region,
 			PostalCode:   loc.PostalCode,
 			Country:      loc.Country,
-			Phone:        normalizeOptional(in.Phone),
-			Website:      normalizeOptional(in.Website),
-			Notes:        normalizeOptional(in.Notes),
-			FacilityType: normalizeOptional(in.FacilityType),
+			Phone:        sqltypes.NormalizeOptional(in.Phone),
+			Website:      sqltypes.NormalizeOptional(in.Website),
+			Notes:        sqltypes.NormalizeOptional(in.Notes),
+			FacilityType: sqltypes.NormalizeOptional(in.FacilityType),
 			Latitude:     latitude,
 			Longitude:    longitude,
 			Pinned:       pinned,
@@ -403,10 +404,10 @@ func (s *Service) Import(ctx context.Context, creatorID string, in ImportCourseI
 				Region:       loc.Region,
 				PostalCode:   loc.PostalCode,
 				Country:      loc.Country,
-				Phone:        normalizeOptional(in.Phone),
-				Website:      normalizeOptional(in.Website),
+				Phone:        sqltypes.NormalizeOptional(in.Phone),
+				Website:      sqltypes.NormalizeOptional(in.Website),
 				Notes:        existing.Notes,
-				FacilityType: normalizeOptional(in.FacilityType),
+				FacilityType: sqltypes.NormalizeOptional(in.FacilityType),
 				Latitude:     in.Latitude,
 				Longitude:    in.Longitude,
 				Pinned:       existing.Pinned,
@@ -424,10 +425,10 @@ func (s *Service) Import(ctx context.Context, creatorID string, in ImportCourseI
 				Region:       loc.Region,
 				PostalCode:   loc.PostalCode,
 				Country:      loc.Country,
-				Phone:        normalizeOptional(in.Phone),
-				Website:      normalizeOptional(in.Website),
+				Phone:        sqltypes.NormalizeOptional(in.Phone),
+				Website:      sqltypes.NormalizeOptional(in.Website),
 				Notes:        nil,
-				FacilityType: normalizeOptional(in.FacilityType),
+				FacilityType: sqltypes.NormalizeOptional(in.FacilityType),
 				Latitude:     in.Latitude,
 				Longitude:    in.Longitude,
 				Pinned:       0,
@@ -461,17 +462,17 @@ func (s *Service) Import(ctx context.Context, creatorID string, in ImportCourseI
 						Name:                    name,
 						Color:                   tee.Color,
 						CourseRatingMen:         tee.CourseRatingMen,
-						SlopeRatingMen:          intToInt64Ptr(tee.SlopeRatingMen),
+						SlopeRatingMen:          sqltypes.Int64Ptr(tee.SlopeRatingMen),
 						CourseRatingWomen:       tee.CourseRatingWomen,
-						SlopeRatingWomen:        intToInt64Ptr(tee.SlopeRatingWomen),
+						SlopeRatingWomen:        sqltypes.Int64Ptr(tee.SlopeRatingWomen),
 						Front9CourseRatingMen:   tee.Front9CourseRatingMen,
-						Front9SlopeRatingMen:    intToInt64Ptr(tee.Front9SlopeRatingMen),
+						Front9SlopeRatingMen:    sqltypes.Int64Ptr(tee.Front9SlopeRatingMen),
 						Back9CourseRatingMen:    tee.Back9CourseRatingMen,
-						Back9SlopeRatingMen:     intToInt64Ptr(tee.Back9SlopeRatingMen),
+						Back9SlopeRatingMen:     sqltypes.Int64Ptr(tee.Back9SlopeRatingMen),
 						Front9CourseRatingWomen: tee.Front9CourseRatingWomen,
-						Front9SlopeRatingWomen:  intToInt64Ptr(tee.Front9SlopeRatingWomen),
+						Front9SlopeRatingWomen:  sqltypes.Int64Ptr(tee.Front9SlopeRatingWomen),
 						Back9CourseRatingWomen:  tee.Back9CourseRatingWomen,
-						Back9SlopeRatingWomen:   intToInt64Ptr(tee.Back9SlopeRatingWomen),
+						Back9SlopeRatingWomen:   sqltypes.Int64Ptr(tee.Back9SlopeRatingWomen),
 						DisplayOrder:            int64(order),
 						ID:                      existing.ID,
 					}); err != nil {
@@ -519,7 +520,7 @@ func (s *Service) Import(ctx context.Context, creatorID string, in ImportCourseI
 				if err == nil {
 					// Update existing hole.
 					if err := q.UpdateHole(ctx, sqlc.UpdateHoleParams{
-						HandicapIndex: intToInt64Ptr(hole.HandicapIndex),
+						HandicapIndex: sqltypes.Int64Ptr(hole.HandicapIndex),
 						ID:            existing.ID,
 					}); err != nil {
 						return fmt.Errorf("update hole %d: %w", hole.HoleNumber, err)
@@ -535,7 +536,7 @@ func (s *Service) Import(ctx context.Context, creatorID string, in ImportCourseI
 				ID:            holeID,
 				CourseID:      courseID,
 				HoleNumber:    int64(hole.HoleNumber),
-				HandicapIndex: intToInt64Ptr(hole.HandicapIndex),
+				HandicapIndex: sqltypes.Int64Ptr(hole.HandicapIndex),
 			}); err != nil {
 				return fmt.Errorf("insert hole %d: %w", hole.HoleNumber, err)
 			}
@@ -621,10 +622,10 @@ func (s *Service) Update(ctx context.Context, editorID, courseID string, in Upda
 		Region:       loc.Region,
 		PostalCode:   loc.PostalCode,
 		Country:      loc.Country,
-		Phone:        normalizeOptional(in.Phone),
-		Website:      normalizeOptional(in.Website),
-		Notes:        normalizeOptional(in.Notes),
-		FacilityType: normalizeOptional(in.FacilityType),
+		Phone:        sqltypes.NormalizeOptional(in.Phone),
+		Website:      sqltypes.NormalizeOptional(in.Website),
+		Notes:        sqltypes.NormalizeOptional(in.Notes),
+		FacilityType: sqltypes.NormalizeOptional(in.FacilityType),
 		Latitude:     latitude,
 		Longitude:    longitude,
 		Pinned:       pinned,
@@ -706,17 +707,17 @@ func (s *Service) UpdateTee(ctx context.Context, editorID, teeID string, in TeeI
 		Name:                    strings.TrimSpace(in.Name),
 		Color:                   in.Color,
 		CourseRatingMen:         in.CourseRatingMen,
-		SlopeRatingMen:          intToInt64Ptr(in.SlopeRatingMen),
+		SlopeRatingMen:          sqltypes.Int64Ptr(in.SlopeRatingMen),
 		CourseRatingWomen:       in.CourseRatingWomen,
-		SlopeRatingWomen:        intToInt64Ptr(in.SlopeRatingWomen),
+		SlopeRatingWomen:        sqltypes.Int64Ptr(in.SlopeRatingWomen),
 		Front9CourseRatingMen:   in.Front9CourseRatingMen,
-		Front9SlopeRatingMen:    intToInt64Ptr(in.Front9SlopeRatingMen),
+		Front9SlopeRatingMen:    sqltypes.Int64Ptr(in.Front9SlopeRatingMen),
 		Back9CourseRatingMen:    in.Back9CourseRatingMen,
-		Back9SlopeRatingMen:     intToInt64Ptr(in.Back9SlopeRatingMen),
+		Back9SlopeRatingMen:     sqltypes.Int64Ptr(in.Back9SlopeRatingMen),
 		Front9CourseRatingWomen: in.Front9CourseRatingWomen,
-		Front9SlopeRatingWomen:  intToInt64Ptr(in.Front9SlopeRatingWomen),
+		Front9SlopeRatingWomen:  sqltypes.Int64Ptr(in.Front9SlopeRatingWomen),
 		Back9CourseRatingWomen:  in.Back9CourseRatingWomen,
-		Back9SlopeRatingWomen:   intToInt64Ptr(in.Back9SlopeRatingWomen),
+		Back9SlopeRatingWomen:   sqltypes.Int64Ptr(in.Back9SlopeRatingWomen),
 		DisplayOrder:            int64(order),
 		ID:                      teeID,
 	}); err != nil {
@@ -787,7 +788,7 @@ func (s *Service) AddHole(ctx context.Context, editorID, courseID string, in Hol
 		ID:            holeID,
 		CourseID:      courseID,
 		HoleNumber:    int64(in.HoleNumber),
-		HandicapIndex: intToInt64Ptr(in.HandicapIndex),
+		HandicapIndex: sqltypes.Int64Ptr(in.HandicapIndex),
 	}); err != nil {
 		return nil, httpx.Internal(fmt.Errorf("create hole: %w", err))
 	}
@@ -821,7 +822,7 @@ func (s *Service) UpdateHole(ctx context.Context, editorID, holeID string, in Ho
 	}
 
 	if err := s.db.Queries.UpdateHole(ctx, sqlc.UpdateHoleParams{
-		HandicapIndex: intToInt64Ptr(in.HandicapIndex),
+		HandicapIndex: sqltypes.Int64Ptr(in.HandicapIndex),
 		ID:            holeID,
 	}); err != nil {
 		return nil, httpx.Internal(fmt.Errorf("update hole: %w", err))
@@ -989,38 +990,17 @@ func teeParams(teeID, courseID string, in TeeInput, order int) sqlc.CreateTeePar
 		Name:                    strings.TrimSpace(in.Name),
 		Color:                   in.Color,
 		CourseRatingMen:         in.CourseRatingMen,
-		SlopeRatingMen:          intToInt64Ptr(in.SlopeRatingMen),
+		SlopeRatingMen:          sqltypes.Int64Ptr(in.SlopeRatingMen),
 		CourseRatingWomen:       in.CourseRatingWomen,
-		SlopeRatingWomen:        intToInt64Ptr(in.SlopeRatingWomen),
+		SlopeRatingWomen:        sqltypes.Int64Ptr(in.SlopeRatingWomen),
 		Front9CourseRatingMen:   in.Front9CourseRatingMen,
-		Front9SlopeRatingMen:    intToInt64Ptr(in.Front9SlopeRatingMen),
+		Front9SlopeRatingMen:    sqltypes.Int64Ptr(in.Front9SlopeRatingMen),
 		Back9CourseRatingMen:    in.Back9CourseRatingMen,
-		Back9SlopeRatingMen:     intToInt64Ptr(in.Back9SlopeRatingMen),
+		Back9SlopeRatingMen:     sqltypes.Int64Ptr(in.Back9SlopeRatingMen),
 		Front9CourseRatingWomen: in.Front9CourseRatingWomen,
-		Front9SlopeRatingWomen:  intToInt64Ptr(in.Front9SlopeRatingWomen),
+		Front9SlopeRatingWomen:  sqltypes.Int64Ptr(in.Front9SlopeRatingWomen),
 		Back9CourseRatingWomen:  in.Back9CourseRatingWomen,
-		Back9SlopeRatingWomen:   intToInt64Ptr(in.Back9SlopeRatingWomen),
+		Back9SlopeRatingWomen:   sqltypes.Int64Ptr(in.Back9SlopeRatingWomen),
 		DisplayOrder:            int64(order),
 	}
-}
-
-func normalizeOptional(value *string) *string {
-	if value == nil {
-		return nil
-	}
-	trimmed := strings.TrimSpace(*value)
-	if trimmed == "" {
-		return nil
-	}
-	return &trimmed
-}
-
-func int64Ptr(v int64) *int64 { return &v }
-
-func intToInt64Ptr(v *int) *int64 {
-	if v == nil {
-		return nil
-	}
-	converted := int64(*v)
-	return &converted
 }

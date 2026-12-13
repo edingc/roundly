@@ -14,9 +14,7 @@ import (
 )
 
 const (
-	defaultPageSize = 25
-	maxPageSize     = 100
-	maxNotesLen     = 2000
+	maxNotesLen = 2000
 
 	// A hole payload larger than a full round is a client bug. Bounded for the
 	// same reason MaxTeesPerCourse is: this is the only place a single request
@@ -124,7 +122,7 @@ func (h *Handler) start(w http.ResponseWriter, r *http.Request) {
 		Holes:     req.Holes,
 		Nine:      nine,
 		EntryMode: mode,
-		Notes:     normalizeNotes(req.Notes),
+		Notes:     normalizeChoice(req.Notes),
 	})
 	if err != nil {
 		httpx.Error(w, r, err)
@@ -153,8 +151,8 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	limit := httpx.QueryInt(r, "limit", defaultPageSize, 1, maxPageSize)
-	offset := httpx.QueryInt(r, "offset", 0, 0, 1_000_000)
+	limit := httpx.QueryInt(r, "limit", httpx.DefaultPageSize, 1, httpx.MaxPageSize)
+	offset := httpx.QueryInt(r, "offset", 0, 0, httpx.MaxPageOffset)
 	page, err := h.service.List(ctx, userID, limit, offset)
 	if err != nil {
 		httpx.Error(w, r, err)
@@ -201,7 +199,7 @@ func (h *Handler) updateMeta(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	updated, err := h.service.UpdateMeta(ctx, auth.MustUserID(ctx), chi.URLParam(r, "roundID"), MetaInput{
 		PlayedOn: playedOn,
-		Notes:    normalizeNotes(req.Notes),
+		Notes:    normalizeChoice(req.Notes),
 	})
 	if err != nil {
 		httpx.Error(w, r, err)
@@ -385,17 +383,6 @@ func validateHole(v *httpx.Validator, prefix string, req holeRequest) HoleInput 
 // normalizeChoice trims an optional string and collapses a blank one to nil, so
 // that clearing a picker stores NULL rather than an empty string.
 func normalizeChoice(s *string) *string {
-	if s == nil {
-		return nil
-	}
-	trimmed := strings.TrimSpace(*s)
-	if trimmed == "" {
-		return nil
-	}
-	return &trimmed
-}
-
-func normalizeNotes(s *string) *string {
 	if s == nil {
 		return nil
 	}

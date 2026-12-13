@@ -9,7 +9,7 @@
  */
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ApiError, api } from '../lib/api'
+import { api, describeFormError } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { todayISO } from '../lib/rounds'
 import type { CourseDetail, EntryMode, Nine } from '../types'
@@ -101,8 +101,9 @@ export default function NewRoundPage() {
         replace: true,
       })
     } catch (err) {
-      if (err instanceof ApiError && err.isValidation) setErrors(err.fields)
-      else setFormError(err instanceof ApiError ? err.message : 'Could not start that round.')
+      const { fields, message } = describeFormError(err, 'Could not start that round.')
+      setErrors(fields)
+      setFormError(message)
       setStarting(false)
     }
   }

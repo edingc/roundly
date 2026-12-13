@@ -1,7 +1,6 @@
 package auth
 
 import (
-	"net"
 	"net/http"
 	"strconv"
 	"time"
@@ -170,20 +169,4 @@ func humanWait(d time.Duration) string {
 	default:
 		return strconv.Itoa(minutes) + " minutes"
 	}
-}
-
-// clientIP is the address to count against.
-//
-// chi's RealIP middleware has already resolved X-Forwarded-For, so this reads
-// what it left. Behind a proxy that does not set those headers every request
-// shares one key and the IP axis becomes useless — the account axis still
-// works, which is why there are two.
-func clientIP(r *http.Request) string {
-	if ip := r.Header.Get("X-Real-IP"); ip != "" {
-		return ip
-	}
-	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
-		return host
-	}
-	return r.RemoteAddr
 }
